@@ -19,6 +19,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import `in`.tuwi.yogaphone.data.AppModel
 import `in`.tuwi.yogaphone.data.db.UsageAggregateEntity
+import `in`.tuwi.yogaphone.data.db.PlannedBreakEntity
 import `in`.tuwi.yogaphone.insights.GoalDone
 import `in`.tuwi.yogaphone.guard.GuardDaily
 import `in`.tuwi.yogaphone.guard.GuardSurface
@@ -35,7 +36,7 @@ private fun minutesLabel(minutes: Long): String = if (minutes >= 60) "${minutes 
 @Composable
 fun UsageDashboardScreen(state: UsageUiState, viewModel: UsageViewModel, onBack: () -> Unit, onSettings: () -> Unit,
     openDetails: Boolean = false, categoryNames: Map<String, String> = emptyMap(), blockedToday: Int = 0,
-    resistedToday: Int = 0, startWeekly: Boolean = false, onGreyscale: () -> Unit = {},
+    resistedToday: Int = 0, plannedBreaks: List<PlannedBreakEntity> = emptyList(), startWeekly: Boolean = false, onGreyscale: () -> Unit = {},
     shortsDaily: GuardDaily = GuardDaily(), scrollToShorts: Boolean = false,
     onWeeklyReviewLeave: (daysWithin: Int, knownDays: Int, minutes: Long) -> Unit = { _, _, _ -> }) {
     val s = state.snapshot
@@ -86,12 +87,23 @@ fun UsageDashboardScreen(state: UsageUiState, viewModel: UsageViewModel, onBack:
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val numbers = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "lnum, tnum")
     val listState = rememberLazyListState()
+    val breakRows = plannedBreaks.mapNotNull { value ->
+        val end = minOf(value.endMillis, value.endedEarlyAt ?: Long.MAX_VALUE, System.currentTimeMillis())
+        if (end <= value.startMillis) return@mapNotNull null
+        val days = focusDay?.let { listOf(it) } ?: weekDays
+        val millis = days.sumOf { d ->
+            val startDay = d.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+            val endDay = d.plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+            (minOf(end, endDay) - maxOf(value.startMillis, startDay)).coerceAtLeast(0)
+        }
+        ((millis + 30_000L) / 60_000L).takeIf { it > 0 }?.let { value.name to it }
+    }
     val shorts = shortsDaily.takeIf { it.date == today.toString() } ?: GuardDaily(date = today.toString())
     val shortsTotal = shorts.watched.values.sum()
     val resistedShorts = shorts.resisted.values.sum() + shorts.blocks.values.sum()
     val showShorts = focusDay == today && (shortsTotal > 0 || resistedShorts > 0 || scrollToShorts)
-    // Items before "Shorts today": introduction, range, picker, headline, chart, budget, the split (2) and rules.
-    val shortsSectionIndex = 4 + (if (s.access) 1 else 0) + (if (recorded && s.access) 1 else 0) +
+    // Items before "Shorts today": introduction, planned breaks, range, picker, headline, chart, budget, the split (2) and rules.
+    val shortsSectionIndex = 4 + breakRows.size + (if (s.access) 1 else 0) + (if (recorded && s.access) 1 else 0) +
         (if (recorded && s.access && total > 0) 2 else 0) + 1
     LaunchedEffect(scrollToShorts, s.access, recorded) {
         if (scrollToShorts && showShorts) listState.scrollToItem(shortsSectionIndex)
@@ -108,6 +120,9 @@ fun UsageDashboardScreen(state: UsageUiState, viewModel: UsageViewModel, onBack:
 
     YogaScreen("Usage", onBack, state = listState) {
         item(key = "feature-introduction") { UsageIntroduction() }
+        breakRows.forEachIndexed { index, (name, minutes) ->
+            item(key = "planned-break:$index:$name") { YogaNote("$name · ${minutesLabel(minutes)}") }
+        }
         item(key = "range") {
             YogaChipRow {
                 YogaChip("Day", !weekly && !insights, onClick = { weekly = false; insights = false })

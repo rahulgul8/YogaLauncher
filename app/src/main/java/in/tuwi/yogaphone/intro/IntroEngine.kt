@@ -70,6 +70,11 @@ object IntroEngine {
                     "Turn grey past my limit", impactMinutesPerWeek = s.daysOverLimitThisWeek * 15)
             }
         }
+        if (surface == IntroSurface.HOME && s.fridayBreakWindow && s.lastWeekendDistractingMinutes >= 180) {
+            list += Intro(IntroId.I25, surface,
+                "${introDuration(s.lastWeekendDistractingMinutes)} on distracting apps last weekend",
+                "Plan a break", "Decide now, enjoy it later.", s.lastWeekendDistractingMinutes / 2, homeWorthy = true)
+        }
         return list.filter { it.id in s.allowed && (surface != IntroSurface.HOME || it.homeWorthy) }
             .sortedWith(compareByDescending<Intro> { it.impactMinutesPerWeek }.thenBy { it.id.ordinal })
     }

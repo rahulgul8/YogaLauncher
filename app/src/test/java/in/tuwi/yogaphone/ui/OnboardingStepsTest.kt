@@ -58,4 +58,14 @@ class OnboardingStepsTest {
         assertNull(minutesBack(152.0, 150))
         assertNull(minutesBack(200.0, null))
     }
+    @Test fun breakSlotsAreAtLeastTwoHoursAhead() {
+        val zone = java.time.ZoneId.of("Asia/Kolkata")
+        val saturday7pm = java.time.ZonedDateTime.of(2026, 11, 28, 19, 0, 0, 0, zone)
+        val (start, end) = BreakSlot.SATURDAY_EVENING.next(saturday7pm)
+        assertEquals(java.time.ZonedDateTime.of(2026, 12, 5, 20, 0, 0, 0, zone).toInstant().toEpochMilli(), start)
+        assertEquals(3 * 3_600_000L, end - start)
+        val friday = java.time.ZonedDateTime.of(2026, 11, 27, 9, 0, 0, 0, zone)
+        assertEquals(java.time.ZonedDateTime.of(2026, 11, 28, 20, 0, 0, 0, zone).toInstant().toEpochMilli(),
+            BreakSlot.SATURDAY_EVENING.next(friday).first)
+    }
 }

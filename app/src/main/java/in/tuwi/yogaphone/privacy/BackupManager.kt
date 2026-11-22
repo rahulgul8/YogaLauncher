@@ -22,7 +22,7 @@ import kotlinx.coroutines.withContext
 /** Exports and imports settings (and optionally history) as a JSON file the user keeps. */
 class BackupManager(private val context: Context, private val database: YogaDatabase) {
 
-    private val configTables = listOf("app_entries", "usage_rules", "focus_schedules", "categories", "profiles", "notification_rules")
+    private val configTables = listOf("app_entries", "usage_rules", "focus_schedules", "categories", "profiles", "notification_rules", "planned_breaks")
     private val historyTables = listOf("usage_aggregates", "usage_days", "usage_hours", "focus_sessions", "timebox_sessions")
 
     /** Device- or moment-specific state that must not travel to another phone or another day. */
@@ -96,6 +96,7 @@ class BackupManager(private val context: Context, private val database: YogaData
             prefs[pro.ELAPSED] = maxOf(oldElapsed, prefs[pro.ELAPSED] ?: 0).coerceIn(0, 14)
             prefs[pro.DISMISSED] = dismissed || (prefs[pro.DISMISSED] ?: false)
         }
+        (context.applicationContext as `in`.tuwi.yogaphone.YogaApplication).breakRepository.reconcileNotifications()
     }
 
     @Suppress("UNCHECKED_CAST")

@@ -78,8 +78,8 @@ class OnboardingActions(
     val setTheme: (ThemeMode) -> Unit,
     val setPalette: (`in`.tuwi.yogaphone.data.Palette) -> Unit,
     val finish: () -> Unit,
-    /** Plans a break from a chip such as "Sat 8–11 pm"; null until planned breaks (N2) exist, which hides that step. */
-    val planBreak: ((String) -> Unit)? = null,
+    /** Plans the break behind an onboarding chip; null hides that step. */
+    val planBreak: ((BreakSlot) -> Unit)? = null,
     /** Monochrome app icons on or off (N1); null hides the switch. */
     val setShowIcons: ((Boolean) -> Unit)? = null,
 )
@@ -375,8 +375,8 @@ private fun ColumnScope.BreaksStep(actions: OnboardingActions) {
     var planned by rememberSaveable { mutableStateOf<String?>(null) }
     StepTitle("Breaks are allowed.", "Want a movie night? Plan it ahead, and Yoga steps aside.")
     YogaChipRow(Modifier.padding(top = 8.dp)) {
-        listOf("Sat 8–11 pm", "Sun afternoon").forEach { slot ->
-            YogaChip(slot, planned == slot, onClick = { planned = slot; actions.planBreak?.invoke(slot) })
+        BreakSlot.entries.forEach { slot ->
+            YogaChip(slot.label, planned == slot.label, onClick = { planned = slot.label; actions.planBreak?.invoke(slot) })
         }
     }
     planned?.let { DoneLine("Planned: $it") } ?: YogaNote("Or plan one later from Focus settings.")

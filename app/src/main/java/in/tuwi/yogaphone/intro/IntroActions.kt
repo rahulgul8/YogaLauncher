@@ -83,6 +83,7 @@ class IntroActions(private val app: YogaApplication) {
         val undo: suspend () -> Unit
         val confirmation: String
         when (intro.id) {
+            IntroId.I25 -> return
             IntroId.SHORTS_BLOCK, IntroId.REELS_BLOCK, IntroId.STATUS_BLOCK, IntroId.BROWSER_SURFACES -> {
                 if (!signals.guardEnabled) return
                 val surface = intro.targetSurface ?: return

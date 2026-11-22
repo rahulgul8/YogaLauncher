@@ -47,6 +47,7 @@ import `in`.tuwi.yogaphone.focus.FocusSystem
 import `in`.tuwi.yogaphone.focus.FocusUiState
 import `in`.tuwi.yogaphone.focus.FocusViewModel
 import `in`.tuwi.yogaphone.focus.LaunchDecision
+import `in`.tuwi.yogaphone.focus.frees
 import `in`.tuwi.yogaphone.resist.ResistanceLadder
 import `in`.tuwi.yogaphone.ui.FocusControlSheet
 import `in`.tuwi.yogaphone.ui.FocusSettingsScreen
@@ -149,6 +150,7 @@ private const val HIDDEN_APPS = "settings/hidden_apps"
 private const val YOUR_APPS = "settings/apps"
 private const val APPEARANCE = "settings/appearance"
 private const val FOCUS_SETTINGS = "settings/focus"
+private const val PLANNED_BREAKS = "settings/focus/breaks"
 private const val PROFILES = "settings/profiles"
 private const val CATEGORIES = "settings/categories"
 private const val VISUAL = "settings/visual"
@@ -196,6 +198,7 @@ class MainActivity : ComponentActivity() {
     private var stoppedSinceResume = true
     private var digestRequest by mutableIntStateOf(0)
     private var insightsRequest by mutableIntStateOf(0)
+    private var planBreakRequest by mutableIntStateOf(0)
     private var externalLimitRequest by mutableStateOf<ExternalLimitRequest?>(null)
     private val updateLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
         (application as YogaApplication).updateController.onUpdateFlowResult(it.resultCode)
@@ -219,9 +222,10 @@ class MainActivity : ComponentActivity() {
         if (intent.action == ACTION_SHORTS_TODAY) shortsRequest++
         if (intent.action == QuietRepository.ACTION_OPEN_DIGEST) digestRequest++
         if (intent.action == InsightsRepository.ACTION_OPEN_INSIGHTS) insightsRequest++
+        if (intent.action == ACTION_PLAN_BREAK) planBreakRequest++
         setContent {
             YogaLauncherApp(viewModel, usageViewModel, focusViewModel, homeRequest, homeAgainRequest, usageRequest, shortsRequest,
-                digestRequest, insightsRequest, externalLimitRequest, ::clearLimitRequest)
+                digestRequest, insightsRequest, planBreakRequest, externalLimitRequest, ::clearLimitRequest)
         }
     }
 
@@ -239,6 +243,7 @@ class MainActivity : ComponentActivity() {
         if (intent.action == FocusSystem.ACTION_OPEN_TIMEBOX) homeRequest++
         if (intent.action == QuietRepository.ACTION_OPEN_DIGEST) digestRequest++
         if (intent.action == InsightsRepository.ACTION_OPEN_INSIGHTS) insightsRequest++
+        if (intent.action == ACTION_PLAN_BREAK) planBreakRequest++
     }
 
     /** Debug and profile only: `adb shell am start -n <pkg>/.MainActivity --es intro_preview "youtube=400"`. */
@@ -314,6 +319,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val ACTION_TIME_UP = "in.tuwi.yogaphone.TIME_UP"
         const val ACTION_SHORTS_TODAY = "in.tuwi.yogaphone.SHORTS_TODAY"
+        const val ACTION_PLAN_BREAK = "in.tuwi.yogaphone.PLAN_BREAK"
         const val EXTRA_LIMIT_PACKAGE = "limit_package"
         const val EXTRA_LIMIT_LABEL = "limit_label"
         const val EXTRA_LIMIT_MINUTES = "limit_minutes"
@@ -325,7 +331,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun YogaLauncherApp(viewModel: MainViewModel, usageViewModel: UsageViewModel, focusViewModel: FocusViewModel,
-    homeRequest: Int, homeAgainRequest: Int, usageRequest: Int, shortsRequest: Int, digestRequest: Int, insightsRequest: Int,
+    homeRequest: Int, homeAgainRequest: Int, usageRequest: Int, shortsRequest: Int, digestRequest: Int, insightsRequest: Int, planBreakRequest: Int,
     externalLimitRequest: ExternalLimitRequest?, onLimitHandled: () -> Unit) {
     val uiState by viewModel.uiState.collectAsState()
     val pro by (androidx.compose.ui.platform.LocalContext.current.applicationContext as YogaApplication).proRepository.state.collectAsState()
@@ -358,7 +364,8 @@ private fun YogaLauncherApp(viewModel: MainViewModel, usageViewModel: UsageViewM
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             `in`.tuwi.yogaphone.ui.IntroActionHost {
                 LauncherNavigation(viewModel, usageViewModel, focusViewModel, focusState, uiState, homeRequest, homeAgainRequest,
-                    usageRequest, shortsRequest, digestRequest, greyReason, quietPrefs, quiet, insightsRequest, externalLimitRequest, onLimitHandled)
+                    usageRequest, shortsRequest, digestRequest, greyReason, quietPrefs, quiet, insightsRequest, planBreakRequest,
+                    externalLimitRequest, onLimitHandled)
             }
         }
     }
@@ -380,6 +387,7 @@ private fun LauncherNavigation(
     quietPrefs: QuietPreferences,
     quiet: QuietRepository,
     insightsRequest: Int,
+    planBreakRequest: Int,
     externalLimitRequest: ExternalLimitRequest?,
     onLimitHandled: () -> Unit,
 ) {
@@ -468,6 +476,9 @@ private fun LauncherNavigation(
     LaunchedEffect(shortsRequest) {
         if (shortsRequest > 0) navController.navigate("usage?shorts=true") { launchSingleTop = true }
     }
+    LaunchedEffect(planBreakRequest) {
+        if (planBreakRequest > 0) navController.navigate(PLANNED_BREAKS) { launchSingleTop = true }
+    }
     val route = navController.currentBackStackEntryAsState().value?.destination?.route
     LaunchedEffect(resumed, route, onboardingVersion, usageState.snapshot.evaluation.overall?.state) {
         if (resumed && onboardingVersion != null) {
@@ -537,6 +548,11 @@ private fun LauncherNavigation(
         externalLimitRequest?.let { request ->
             val app = uiState.allApps.firstOrNull { it.appPackage == request.packageName }
                 ?: AppModel(request.label, request.packageName, null, android.os.Process.myUserHandle())
+            if (!focusState.focusActive && focusState.activeBreak?.frees(app.appPackage, focusState.isDistracting(app.appPackage)) == true) {
+                onLimitHandled()
+                viewModel.launchApp(app)
+                return@let
+            }
             pendingPause = null
             pendingLimit = PendingLimit(app, "", request.allowanceMinutes)
             drawer.snapClosed()
@@ -565,6 +581,10 @@ private fun LauncherNavigation(
             val now = System.currentTimeMillis()
             val urgent = yoga.urgentAccessRepository.current().windows[app.appPackage]
             if (UrgentWindowPolicy.isLive(urgent, now)) {
+                viewModel.launchApp(app, query)
+                return@launch
+            }
+            if (!focusState.focusActive && focusState.activeBreak?.frees(app.appPackage, focusState.isDistracting(app.appPackage)) == true) {
                 viewModel.launchApp(app, query)
                 return@launch
             }
@@ -653,7 +673,10 @@ private fun LauncherNavigation(
                         if (!isDefault) DefaultHomePrompt { askToBeHome() }
                         `in`.tuwi.yogaphone.ui.MorningNote(yoga)
                         UpdatePrompt(activity, yoga.updateController)
-                        `in`.tuwi.yogaphone.ui.HomeIntroduction()
+                        `in`.tuwi.yogaphone.ui.HomeBreakStatus(focusState.activeBreak, focusState.now) {
+                            navController.navigate(PLANNED_BREAKS)
+                        }
+                        `in`.tuwi.yogaphone.ui.HomeIntroduction { navController.navigate(PLANNED_BREAKS) }
                         val guardDay by yoga.guardPrefs.daily.collectAsState(initial = GuardDaily())
                         TrialEndingCard(if (guardDay.date == rememberGuardDate()) guardDay.blocks.values.sum() else 0,
                             if (usageState.preferences.timeValueEnabled) `in`.tuwi.yogaphone.usage.TimeValueCalculator().format(60, usageState.preferences.hourlyAmount(), usageState.preferences.currency) else null)
@@ -754,6 +777,7 @@ private fun LauncherNavigation(
             UsageDashboardScreen(usageState, usageViewModel, { navController.popBackStack() },
                 { navController.navigate("settings/usage") }, entry.arguments?.getString("details") == "true",
                 uiState.categories.associate { it.id to it.name }, blockedToday, focusState.resistedToday,
+                plannedBreaks = focusState.plannedBreaks,
                 startWeekly = entry.arguments?.getString("week") == "true",
                 onGreyscale = { navController.navigate(VISUAL) },
                 shortsDaily = guardDaily,
@@ -862,6 +886,11 @@ private fun LauncherNavigation(
                     setGreyOverLimit = { on -> scope.launch { quiet.setGreyOverLimit(on) } },
                     setTheme = viewModel::setTheme,
                     setPalette = viewModel::setPalette,
+                    planBreak = { slot ->
+                        val (start, end) = slot.next(java.time.ZonedDateTime.now())
+                        focusViewModel.saveBreak(`in`.tuwi.yogaphone.focus.BreakDraft(name = slot.breakName, startMillis = start, endMillis = end))
+                    },
+                    setShowIcons = viewModel::setShowAppIcons,
                     finish = { scope.launch { insights.setOnboardingVersion(ONBOARDING_VERSION) }; navController.returnHome() },
                 ),
             )
@@ -890,7 +919,11 @@ private fun LauncherNavigation(
             CategoriesScreen(uiState, viewModel) { navController.popBackStack() }
         }
         composable(FOCUS_SETTINGS) {
-            FocusSettingsScreen(focusState, uiState.drawerApps, focusViewModel) { navController.popBackStack() }
+            FocusSettingsScreen(focusState, uiState.drawerApps, focusViewModel,
+                onPlannedBreaks = { navController.navigate(PLANNED_BREAKS) }) { navController.popBackStack() }
+        }
+        composable(PLANNED_BREAKS) {
+            `in`.tuwi.yogaphone.ui.PlannedBreaksScreen(focusState, uiState.drawerApps, focusViewModel) { navController.popBackStack() }
         }
         composable(HIDDEN_APPS) {
             HiddenAppsScreen(uiState.hiddenApps, { navController.popBackStack() }) { viewModel.setHidden(it, false) }
@@ -1111,6 +1144,10 @@ private fun LauncherNavigation(
             recentPurposes = focusState.preferences.delayPurposes,
             urgentRemaining = urgentRemaining,
             onUrgent = { urgentOpen(pause.app, pause.query) { pendingPause = null } },
+            onPlanBreak = {
+                pendingPause = null
+                navController.navigate(PLANNED_BREAKS) { launchSingleTop = true }
+            },
             onContinue = { purpose, minutes ->
                 focusViewModel.pauseOutcome(pause.app, continued = true, duringFocus = pause.duringFocus, purpose = purpose, minutes = minutes)
                 viewModel.launchApp(pause.app, pause.query)
@@ -1138,6 +1175,11 @@ private fun LauncherNavigation(
                     pendingLimit = null
                     onLimitHandled()
                 }
+            },
+            onPlanBreak = {
+                pendingLimit = null
+                onLimitHandled()
+                navController.navigate(PLANNED_BREAKS) { launchSingleTop = true }
             },
         )
     }

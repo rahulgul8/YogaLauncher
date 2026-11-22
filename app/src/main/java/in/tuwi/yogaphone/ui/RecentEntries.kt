@@ -14,6 +14,7 @@ private const val SEPARATOR = "\u001F"
 internal const val RECENT_SCHEDULE_NAMES = "schedule_names"
 internal const val RECENT_PROFILE_NAMES = "profile_names"
 internal const val RECENT_CATEGORY_NAMES = "category_names"
+internal const val RECENT_BREAK_NAMES = "break_names"
 
 @Composable
 internal fun rememberRecentEntries(key: String): MutableState<List<String>> {

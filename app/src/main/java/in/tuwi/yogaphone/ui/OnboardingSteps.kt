@@ -62,3 +62,16 @@ internal fun minutesBack(averageMinutesPerDay: Double, allowanceMinutes: Int?): 
     val back = averageMinutesPerDay - allowanceMinutes
     return if (back < 5) null else (back / 5).toInt() * 5
 }
+
+/** The onboarding break chips: a name and the next such window that starts at least 2 hours from [now]. */
+enum class BreakSlot(val label: String, val breakName: String, val day: java.time.DayOfWeek, val startHour: Int, val endHour: Int) {
+    SATURDAY_EVENING("Sat 8–11 pm", "Movie night", java.time.DayOfWeek.SATURDAY, 20, 23),
+    SUNDAY_AFTERNOON("Sun afternoon", "Sunday afternoon", java.time.DayOfWeek.SUNDAY, 14, 17);
+
+    fun next(now: java.time.ZonedDateTime): Pair<Long, Long> {
+        var date = now.toLocalDate().with(java.time.temporal.TemporalAdjusters.nextOrSame(day))
+        var start = date.atTime(startHour, 0).atZone(now.zone)
+        if (start.isBefore(now.plusHours(2))) { date = date.plusWeeks(1); start = date.atTime(startHour, 0).atZone(now.zone) }
+        return start.toInstant().toEpochMilli() to date.atTime(endHour, 0).atZone(now.zone).toInstant().toEpochMilli()
+    }
+}

@@ -29,6 +29,7 @@ import `in`.tuwi.yogaphone.data.db.TimeboxStatus
 import `in`.tuwi.yogaphone.data.db.YogaDatabase
 import `in`.tuwi.yogaphone.usage.TimeValueCalculator
 import `in`.tuwi.yogaphone.usage.applyLearningExemption
+import `in`.tuwi.yogaphone.usage.applyPlannedBreakExemption
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -153,7 +154,9 @@ class InsightsRepository(private val context: Context, private val database: Yog
         val aggregates = usage.aggregates(today.minusDays(13).toString(), today.toString())
         val learningAllowed = ProGate.allows(ProFeature.LEARNING_VIDEOS, app.proRepository.current())
         val learningTotals = if (learningAllowed) app.learningPrefs.dailyTotals.first() else emptyMap()
-        val countedAggregates = applyLearningExemption(aggregates, learningTotals, learningAllowed)
+        val countedAggregates = applyPlannedBreakExemption(
+            applyLearningExemption(aggregates, learningTotals, learningAllowed),
+            database.plannedBreakDao().all(), zone)
         val eligibleByDay = sampled.filter { !it.isBefore(today.minusDays(13)) }.associateWith { day ->
             countedAggregates.filter { it.date == day.toString() && it.eligible }.sumOf { it.foregroundMinutes }
         }

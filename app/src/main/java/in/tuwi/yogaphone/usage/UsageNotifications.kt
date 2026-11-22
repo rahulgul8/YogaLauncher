@@ -17,6 +17,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
+import `in`.tuwi.yogaphone.focus.frees
+import `in`.tuwi.yogaphone.focus.selectedApps
 
 class UsageNotifications(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
@@ -30,7 +33,23 @@ class UsageNotifications(private val context: Context) {
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "Usage reminders", NotificationManager.IMPORTANCE_LOW))
         if (!canPost()) { cancelAll(); return }
         if (!p.reminders) cancelReminders()
+        val app = context.applicationContext as YogaApplication
+        val activeBreak = if (app.focusRepository.activeFocus.first() == null) app.breakRepository.activeAtEpoch() else null
+        suspend fun suppressed(result: RuleResult): Boolean {
+            val value = activeBreak ?: return false
+            return when (result.rule.scope) {
+                RuleScope.APP -> result.rule.targetPackage?.let { pkg ->
+                    value.frees(pkg, AppClassifier(context).classify(pkg, app.database.appEntryDao().get(pkg)).distracting)
+                } == true
+                RuleScope.CATEGORY -> if (value.apps == "ALL") true else value.selectedApps().orEmpty().any { pkg ->
+                    val entry = app.database.appEntryDao().get(pkg)
+                    app.organizeRepository.categoryOf(pkg, "", entry) == result.rule.targetPackage
+                }
+                RuleScope.TOTAL -> false
+            }
+        }
         if (p.reminders) evaluation.rules.forEach { result ->
+            if (suppressed(result)) return@forEach
             if (ReminderLedger.shouldSend(prefs.sent(), date, result.rule.id, result.state)) {
                 val label = result.rule.targetPackage?.takeIf { result.rule.scope == RuleScope.APP }?.let { pkg ->
                     runCatching { context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
@@ -43,7 +62,7 @@ class UsageNotifications(private val context: Context) {
                 val text = if (label == null || result.state == RuleState.OVER) copy else "$label: $copy"
                 try {
                     manager.notify("usage:${result.rule.id}", REMINDER, builder().setContentText(text).setStyle(NotificationCompat.BigTextStyle().bigText(text)).setAutoCancel(true).build())
-                    (context.applicationContext as YogaApplication).reviewController.recordInterruption()
+                    app.reviewController.recordInterruption()
                     prefs.markSent(date, result.rule.id, result.state)
                 } catch (_: SecurityException) { /* Permission can be revoked during a check. */ }
             }
@@ -55,7 +74,7 @@ class UsageNotifications(private val context: Context) {
             try {
                 manager.notify(ONGOING, builder().setContentText(text).setStyle(NotificationCompat.BigTextStyle().bigText(text))
                     .setOngoing(true).addAction(0, "Snooze for today", snooze).build())
-                (context.applicationContext as YogaApplication).reviewController.recordInterruption()
+                app.reviewController.recordInterruption()
             } catch (_: SecurityException) { }
         } else cancelOngoing()
     }
