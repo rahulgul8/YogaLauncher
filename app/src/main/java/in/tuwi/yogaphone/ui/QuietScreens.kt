@@ -52,6 +52,7 @@ fun VisualInterventionsScreen(prefs: QuietPreferences, focusGreyscale: Boolean, 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val canWrite = rememberOnResume { repository.canWriteSecureSettings() }
+    val modeAccess = rememberOnResume { GreyMode.hasAccess(context) }
     var advanced by remember { mutableStateOf(false) }
     YogaScreen("Greyscale", onBack) {
         item { YogaNote("Greyscale takes some of the pull out of bright, rewarding screens. Yoga can always turn its own screens grey; the rest of the phone needs Android's own setting.") }
@@ -67,6 +68,19 @@ fun VisualInterventionsScreen(prefs: QuietPreferences, focusGreyscale: Boolean, 
         }
         if (schedules.isEmpty()) item { YogaNote("Add a schedule (for example Bedtime 22:00–07:00) in Focus and timebox settings.") }
         item { YogaSection("The whole phone") }
+        if (GreyMode.supported()) {
+            item {
+                YogaNote("Yoga can turn the whole phone grey on the triggers above through Android's Modes. It silences nothing. Android asks you to allow Do Not Disturb access once.")
+            }
+            if (!modeAccess) item {
+                YogaRow("Allow Modes access", summary = "Opens Android settings · turn on Yoga",
+                    onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) } })
+            }
+            item {
+                YogaSwitchRow("Turn the whole phone grey", prefs.deviceWideGrey && modeAccess,
+                    { scope.launch { repository.setDeviceWide(it) } }, enabled = modeAccess)
+            }
+        } else {
         item { YogaRow("Greyscale control", summary = if (canWrite) "Available on this phone" else "Not available · one-time computer permission needed") }
         item {
             YogaNote("Android can show everything in greyscale. Open its settings and turn it on:")
@@ -87,6 +101,7 @@ fun VisualInterventionsScreen(prefs: QuietPreferences, focusGreyscale: Boolean, 
             YogaTextButton("Copy command", { context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("adb", QuietRepository.ADB_GRANT)) },
                 Modifier.padding(horizontal = TextButtonInset))
             YogaSwitchRow("Use device-wide greyscale", prefs.deviceWideGrey && canWrite, { scope.launch { repository.setDeviceWide(it) } }, enabled = canWrite)
+        }
         }
     }
 }

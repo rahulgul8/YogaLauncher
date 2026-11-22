@@ -199,7 +199,12 @@ class QuietRepository(private val context: Context, private val database: YogaDa
         applyDeviceGreyscale(regular || stored[Keys.urgent] == true)
     }
 
+    /** True when Yoga can turn the whole phone grey: through Android Modes (15+) or the computer-granted permission. */
+    fun canControlDeviceGrey(): Boolean = GreyMode.available(context) || canWriteSecureSettings()
+
     private suspend fun applyDeviceGreyscale(on: Boolean) {
+        // Modes first: no computer needed, and Android restores the screen itself when the mode ends.
+        if (GreyMode.set(context, on)) return
         if (!canWriteSecureSettings()) return
         val resolver = context.contentResolver
         val p = context.dataStore.data.first()
