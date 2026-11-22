@@ -63,10 +63,16 @@ fun UsageIntroduction() {
 }
 
 @Composable
-fun HomeIntroduction() {
+fun HomeIntroduction(onPlanBreak: () -> Unit = {}) {
     val intro = rememberIntroduction(IntroSurface.HOME) ?: return
     val app = LocalContext.current.applicationContext as YogaApplication
-    val act = { app.introActions.launch { request(intro) }; Unit }
+    val act = {
+        if (intro.id == IntroId.I25) {
+            app.introActions.launch { app.introStore.acted(intro.id); app.introSignals.refresh() }
+            onPlanBreak()
+        } else app.introActions.launch { request(intro) }
+        Unit
+    }
     Column {
         Row(Modifier.fillMaxWidth().clickable(onClick = act).padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(6.dp).background(MaterialTheme.colorScheme.primary, CircleShape))

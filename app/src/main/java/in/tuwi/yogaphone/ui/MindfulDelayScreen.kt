@@ -53,6 +53,7 @@ fun MindfulDelayScreen(
     recentPurposes: List<String>,
     urgentRemaining: Int? = null,
     onUrgent: () -> Unit = {},
+    onPlanBreak: () -> Unit = {},
     onContinue: (purpose: String?, minutes: Int) -> Unit,
     onGoBack: () -> Unit,
 ) {
@@ -103,6 +104,7 @@ fun MindfulDelayScreen(
             if (resistedToday > 0) Text("Resisted $resistedToday ${if (resistedToday == 1) "time" else "times"} today",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "lnum, tnum"), modifier = Modifier.padding(top = 6.dp))
+            if (resistedToday >= 3) DailyBreakSuggestion("pause", "Want time for this later?", onPlanBreak)
             YogaTextField(purpose, { purpose = it.take(40) }, "What for? (optional)", Modifier.padding(top = 16.dp))
             if (recentPurposes.isNotEmpty()) YogaChipRow {
                 recentPurposes.take(3).forEach { recent -> YogaChip(recent, purpose == recent, onClick = { purpose = recent }) }
@@ -147,6 +149,7 @@ fun TimeUpScreen(
     urgentRemaining: Int,
     onHome: () -> Unit,
     onUrgent: () -> Unit,
+    onPlanBreak: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val reducedMotion = remember {
@@ -170,6 +173,7 @@ fun TimeUpScreen(
                 }
                 Text("Your $allowanceMinutes min for today are used", color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "lnum, tnum"))
+                DailyBreakSuggestion("time_up", "Want time for this later?", onPlanBreak)
                 Spacer(Modifier.weight(1f))
                 YogaPrimaryButton("Go home", onHome, Modifier.fillMaxWidth())
                 Text(

@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import `in`.tuwi.yogaphone.usage.applyPlannedBreakExemption
 
 private val Context.morningNoteStore by preferencesDataStore("morning_note")
 
@@ -33,7 +34,9 @@ class MorningNoteController(private val app: YogaApplication) {
                 val yesterday = LocalDate.now(zone).minusDays(1)
                 val usage = app.database.usageDao()
                 val focus = app.database.focusDao()
-                val aggregates = usage.aggregates(yesterday.minusDays(1).toString(), yesterday.toString())
+                val aggregates = applyPlannedBreakExemption(
+                    usage.aggregates(yesterday.minusDays(1).toString(), yesterday.toString()),
+                    app.database.plannedBreakDao().all(), zone)
                 val allowance = usage.rules().firstOrNull { it.id == "total" && it.enabled }?.dailyAllowanceMinutes
                 val since = yesterday.atStartOfDay(zone).toInstant().toEpochMilli()
                 val until = LocalDate.now(zone).atStartOfDay(zone).toInstant().toEpochMilli()

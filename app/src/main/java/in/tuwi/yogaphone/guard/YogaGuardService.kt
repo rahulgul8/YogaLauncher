@@ -29,6 +29,7 @@ import android.text.style.ForegroundColorSpan
 import androidx.compose.ui.graphics.toArgb
 import `in`.tuwi.yogaphone.YogaApplication
 import `in`.tuwi.yogaphone.data.Prefs
+import `in`.tuwi.yogaphone.focus.frees
 import `in`.tuwi.yogaphone.profiles.Categories
 import `in`.tuwi.yogaphone.ui.theme.Tokens
 import `in`.tuwi.yogaphone.ui.theme.specOf
@@ -259,6 +260,9 @@ class YogaGuardService : AccessibilityService() {
         val entry = yoga.database.appEntryDao().get(pkg)
         val classification = AppClassifier(this).classify(pkg, entry)
         val category = yoga.organizeRepository.categoryOf(pkg, "", entry)
+        val focusSessionActive = yoga.focusRepository.activeFocus.first() != null
+        val plannedBreak = if (focusSessionActive) null else yoga.breakRepository.activeAtEpoch(System.currentTimeMillis())
+        val breakFreesApp = plannedBreak?.frees(pkg, classification.distracting) == true
         val sensitive = classification.essential || category == Categories.FINANCE || pkg in cameraPackages ||
             pkg == getSystemService(TelecomManager::class.java).defaultDialerPackage || pkg.contains("incall", true)
         if (token != generation) return
@@ -305,7 +309,7 @@ class YogaGuardService : AccessibilityService() {
                 pkg != "android" && pkg != "com.android.systemui" && pkg !in keyboards
             // Any urgent window owns the current stay. A live one bypasses the limit; after expiry the
             // app stays open and receives the intervention above until the person leaves.
-            if (checkable && urgentWindow == null &&
+            if (checkable && urgentWindow == null && !breakFreesApp &&
                 (pkg != lastAllowancePackage || now - lastAllowanceCheck >= 60_000)) {
                 lastAllowancePackage = pkg
                 lastAllowanceCheck = now
@@ -351,7 +355,8 @@ class YogaGuardService : AccessibilityService() {
             } else WatchInfo()
         }
         val learningEnabled = learningOn()
-        val focusActive = learningEnabled && yoga.focusRepository.activeFocus.first() != null
+        // YouTube focus rules apply only with Learning videos on, as before breaks existed.
+        val focusActive = learningEnabled && focusSessionActive
         val channelKey = watchInfo.channel?.let(LearningChannels::normalize)?.takeIf(String::isNotEmpty)
         val learningKeys = learningPreferences.channels.map(LearningChannel::key).toSet()
         learningNow = learningEnabled && detected != GuardSurface.YOUTUBE && LearningPolicy.isLearning(watchInfo, learningKeys)
@@ -362,8 +367,12 @@ class YogaGuardService : AccessibilityService() {
             (GuardSurface.YOUTUBE to preferences.surface(GuardSurface.YOUTUBE).copy(enabled = true, allowanceMinutes = 0))
             else preferences.surfaces
         // Focus keeps Shorts blocked even during a pass.
+        val breakPasses = plannedBreak?.takeIf { it.includeShorts }?.let { value ->
+            setOf(GuardSurface.YOUTUBE, GuardSurface.BROWSER_YOUTUBE, GuardSurface.INSTAGRAM, GuardSurface.BROWSER_INSTAGRAM)
+                .associateWith { value.endMillis }
+        }.orEmpty()
         val action = gate.evaluate(detected, now, today(), surfaceSettings,
-            if (focusActive) emptyMap() else preferences.passUntil, System.currentTimeMillis())
+            if (focusActive) emptyMap() else preferences.passUntil + breakPasses, System.currentTimeMillis())
         val focusAction = focusGate.evaluate(focusDecision != YouTubeFocusAction.ALLOW, now)
         updateLearningClock(now, learningNow, today())
         saveDailyIfChanged()
@@ -579,7 +588,11 @@ class YogaGuardService : AccessibilityService() {
         val headline = expiredMinutes?.let { "Your $it minutes are up" } ?: if (surface == GuardSurface.WHATSAPP_STATUS) "Status is off" else "$name are off"
         val available = if (surface == GuardSurface.WHATSAPP_STATUS) "Chats and calls still work" else "Regular videos still work"
         val count = (gate.daily.blocks[surface] ?: 0).let { if (it == 1) "once" else "$it times" }
-        card = cardLabel(headline, "$available \u00b7 Blocked $count today")
+        // Only where "Watch anyway" is not offered (strict mode): the card tap must never replace the way through.
+        val offerBreak = surface != GuardSurface.WHATSAPP_STATUS && isStrict(preferences, LocalDate.now()) &&
+            `in`.tuwi.yogaphone.ui.BreakSuggestionLedger.claim(this, "guard")
+        val detail = "$available \u00b7 Blocked $count today" + if (offerBreak) "\nPlan a break for a movie night" else ""
+        card = cardLabel(headline, detail)
         windows.addView(card, params(dp(140)))
         fun keepVisible(millis: Long) {
             cardRemoval?.cancel()
@@ -587,6 +600,16 @@ class YogaGuardService : AccessibilityService() {
         }
         keepVisible(2_500)
         card?.let { view ->
+            if (offerBreak) {
+                view.setOnClickListener {
+                    startActivity(Intent(this, `in`.tuwi.yogaphone.MainActivity::class.java)
+                        .setAction(`in`.tuwi.yogaphone.MainActivity.ACTION_PLAN_BREAK)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+                    hideCard()
+                }
+                keepVisible(8_000)
+                return@let
+            }
             val strict = isStrict(preferences, LocalDate.now())
             fun watchAnyway() {
                 if (card !== view || strict) return

@@ -3,7 +3,7 @@ package `in`.tuwi.yogaphone.intro
 import `in`.tuwi.yogaphone.guard.GuardSurface
 import java.time.LocalDate
 
-enum class IntroId { SHORTS_BLOCK, REELS_BLOCK, BROWSER_SURFACES, DAILY_ALLOWANCE, LOWER_ALLOWANCE, GREY_PAST_LIMIT, STATUS_BLOCK }
+enum class IntroId { SHORTS_BLOCK, REELS_BLOCK, BROWSER_SURFACES, DAILY_ALLOWANCE, LOWER_ALLOWANCE, GREY_PAST_LIMIT, STATUS_BLOCK, I25 }
 enum class IntroSurface { USAGE, HOME, BLOCK_CARD }
 data class IntroSignals(
     val youtubeMinutes7d: Int = 0, val instagramMinutes7d: Int = 0, val browserMinutes7d: Int = 0,
@@ -19,6 +19,8 @@ data class IntroSignals(
     val daysOverLimitThisWeek: Int = 0, val greyOverLimitOn: Boolean = false,
     /** The allowance counts every app except essential ones, not only distracting apps. */
     val countsAllApps: Boolean = false,
+    val lastWeekendDistractingMinutes: Int = 0,
+    val fridayBreakWindow: Boolean = false,
     val allowed: Set<IntroId> = IntroId.entries.toSet(),
     val blockedSurface: GuardSurface? = null,
 )

@@ -226,6 +226,7 @@ class FocusReceiver : BroadcastReceiver() {
                         }
                         app.quietRepository.scheduleDigest()
                         app.insightsRepository.scheduleWeekly()
+                        app.breakRepository.reconcileNotifications()
                         app.quietRepository.reconcileGreyscale()
                     }
                 }

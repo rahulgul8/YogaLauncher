@@ -12,6 +12,9 @@ import `in`.tuwi.yogaphone.usage.NON_USER_PACKAGES
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.DayOfWeek
+import java.time.temporal.TemporalAdjusters
 
 /** One application-owned reader. Queries run on IO, never during home recomposition. */
 class IntroSignalsReader(private val app: YogaApplication) {
@@ -74,6 +77,11 @@ class IntroSignalsReader(private val app: YogaApplication) {
         val learningAllowed = ProGate.allows(ProFeature.LEARNING_VIDEOS, app.proRepository.current())
         val learningTotals = if (learningAllowed) app.learningPrefs.dailyTotals.first() else emptyMap()
         val countedRows = applyLearningExemption(rows, learningTotals, learningAllowed)
+        val lastSaturday = today.with(TemporalAdjusters.previous(DayOfWeek.SATURDAY))
+        val lastWeekendMinutes = countedRows.filter {
+            it.eligible && (it.date == lastSaturday.toString() || it.date == lastSaturday.plusDays(1).toString())
+        }.sumOf { it.foregroundMinutes }.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        val localNow = LocalDateTime.now()
         val eligibleByDay = known.associateWith { date -> countedRows.filter { it.date == date.toString() && it.eligible }.sumOf { it.foregroundMinutes } }
         fun minutes(packages: Set<String>) = week.filter { it.packageName in packages }.sumOf { it.foregroundMinutes }.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         fun installed(pkg: String) = runCatching { app.packageManager.getApplicationInfo(pkg, 0).enabled }.getOrDefault(false)
@@ -113,6 +121,8 @@ class IntroSignalsReader(private val app: YogaApplication) {
             daysOverLimitThisWeek = if (allowance == null) 0 else weekDays.count { (eligibleByDay[it] ?: 0) > allowance },
             greyOverLimitOn = app.quietRepository.preferences.first().greyOverLimit, allowed = allowed,
             countsAllApps = app.usagePrefs.preferences.first().counts == `in`.tuwi.yogaphone.usage.AllowanceCounts.ALL_EXCEPT_ESSENTIAL,
+            lastWeekendDistractingMinutes = lastWeekendMinutes,
+            fridayBreakWindow = localNow.dayOfWeek == DayOfWeek.FRIDAY && localNow.hour in 17..20,
         ))
     }
 }

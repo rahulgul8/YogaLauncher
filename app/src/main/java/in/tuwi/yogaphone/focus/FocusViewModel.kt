@@ -9,6 +9,7 @@ import `in`.tuwi.yogaphone.data.AppModel
 import `in`.tuwi.yogaphone.data.db.FocusScheduleEntity
 import `in`.tuwi.yogaphone.data.db.FocusSessionEntity
 import `in`.tuwi.yogaphone.data.db.TimeboxSessionEntity
+import `in`.tuwi.yogaphone.data.db.PlannedBreakEntity
 import `in`.tuwi.yogaphone.usage.AppClassification
 import `in`.tuwi.yogaphone.usage.AppClassifier
 import `in`.tuwi.yogaphone.resist.ResistanceLadder
@@ -33,6 +34,8 @@ data class FocusUiState(
     val now: Long = System.currentTimeMillis(),
     val streak: Int = 0,
     val resistedToday: Int = 0,
+    val plannedBreaks: List<PlannedBreakEntity> = emptyList(),
+    val activeBreak: PlannedBreakEntity? = null,
 ) {
     val focusActive: Boolean get() = focus != null
 
@@ -60,6 +63,7 @@ sealed interface LaunchDecision {
 class FocusViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as YogaApplication
     private val repository = app.focusRepository
+    private val breakRepository = app.breakRepository
     private val classifier = AppClassifier(application)
     private val ticker = MutableStateFlow(System.currentTimeMillis())
     private val streak = MutableStateFlow(0)
@@ -73,8 +77,11 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
     private val sessions = combine(repository.latestTimebox, repository.activeFocus, repository.schedules) { t, f, s -> Triple(t, f, s) }
 
     private val dailyCounts = combine(streak, resistedToday) { currentStreak, resisted -> currentStreak to resisted }
-    private val rawState = combine(sessions, repository.prefs.preferences, classifications, ticker, dailyCounts) { s, p, c, now, counts ->
-        FocusUiState(s.first, s.second, p, s.third, c, now, counts.first, counts.second)
+    private val countsAndBreaks = combine(dailyCounts, breakRepository.breaks) { counts, breaks -> counts to breaks }
+    private val rawState = combine(sessions, repository.prefs.preferences, classifications, ticker, countsAndBreaks) { s, p, c, now, data ->
+        val breaks = data.second
+        FocusUiState(s.first, s.second, p, s.third, c, now, data.first.first, data.first.second,
+            breaks, breaks.lastOrNull { it.isActive(now) })
     }
     val state: StateFlow<FocusUiState> = combine(rawState, app.proRepository.state) { raw, pro ->
         if (ProGate.allows(ProFeature.FOCUS, pro)) raw else raw.copy(focus = null, timebox = null)
@@ -105,6 +112,9 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         val prefs = repository.prefs.preferences.first()
         val pro = this.app.proRepository.current()
         val focusPause = ProGate.allows(ProFeature.FOCUS, pro) && current.pausedByFocus(pkg)
+        if (!current.focusActive && current.activeBreak?.frees(pkg, current.isDistracting(pkg)) == true) {
+            return LaunchDecision.Open
+        }
         val eligible = current.classifications.filter { it.value.distracting && it.key !in prefs.delayOptOut }.keys
         val pauseAllowed = ProGate.allows(ProFeature.EXTRA_MINDFUL_APPS, pro) || pkg in freeQuota(eligible, 3)
         val delayPause = pauseAllowed && prefs.delayEnabled && current.isDistracting(pkg) && pkg !in prefs.delayOptOut
@@ -146,6 +156,15 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
 
     fun saveSchedule(schedule: FocusScheduleEntity) = launch { repository.saveSchedule(schedule) }
     fun deleteSchedule(id: Long) = launch { repository.deleteSchedule(id) }
+
+    fun saveBreak(draft: BreakDraft, onResult: (SaveBreakResult) -> Unit = {}) = viewModelScope.launch {
+        val result = runCatching { breakRepository.save(draft) }
+            .getOrElse { SaveBreakResult.Rejected(BreakValidation(setOf(BreakViolation.DURATION))) }
+        ticker.value = System.currentTimeMillis()
+        onResult(result)
+    }
+    fun endBreak(id: Long) = launch { breakRepository.endEarly(id) }
+    fun breakDefaults() = Triple(breakRepository.lastDay(), breakRepository.lastStartMinute(), breakRepository.lastEndMinute())
 
     fun setDelayEnabled(value: Boolean) = launch { repository.prefs.setDelayEnabled(value) }
     fun setDelaySeconds(value: Int) = launch { repository.prefs.setDelaySeconds(value) }

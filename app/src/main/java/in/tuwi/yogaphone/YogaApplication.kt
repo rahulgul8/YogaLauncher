@@ -12,6 +12,7 @@ import `in`.tuwi.yogaphone.usage.UsageWorker
 import `in`.tuwi.yogaphone.usage.UrgentAccessRepository
 import `in`.tuwi.yogaphone.focus.FocusPrefs
 import `in`.tuwi.yogaphone.focus.FocusRepository
+import `in`.tuwi.yogaphone.focus.BreakRepository
 
 class YogaApplication : Application() {
     val reviewController by lazy { `in`.tuwi.yogaphone.review.ReviewController(this) }
@@ -31,6 +32,7 @@ class YogaApplication : Application() {
     val appRepository by lazy { AppRepository(this, database, prefs) }
     val focusPrefs by lazy { FocusPrefs(this) }
     val focusRepository by lazy { FocusRepository(this, database, focusPrefs) }
+    val breakRepository by lazy { BreakRepository(this, database) }
     val insightsRepository by lazy { `in`.tuwi.yogaphone.insights.InsightsRepository(this, database) }
     val backupManager by lazy { `in`.tuwi.yogaphone.privacy.BackupManager(this, database) }
     val widgetRepository by lazy { `in`.tuwi.yogaphone.widgets.WidgetRepository(this, database) }

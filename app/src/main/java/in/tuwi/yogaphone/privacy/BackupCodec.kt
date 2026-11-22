@@ -103,6 +103,7 @@ object BackupCodec {
         "usage_days" -> "recorded days"
         "focus_sessions" -> "focus sessions"
         "timebox_sessions" -> "timeboxes"
+        "planned_breaks" -> "planned breaks"
         else -> table
     }
 }

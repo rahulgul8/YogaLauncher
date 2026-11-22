@@ -30,7 +30,8 @@ import java.util.Locale
 import kotlinx.coroutines.launch
 
 @Composable
-fun FocusSettingsScreen(state: FocusUiState, apps: List<AppModel>, viewModel: FocusViewModel, onBack: () -> Unit) {
+fun FocusSettingsScreen(state: FocusUiState, apps: List<AppModel>, viewModel: FocusViewModel,
+    onPlannedBreaks: () -> Unit = {}, onBack: () -> Unit) {
     val context = LocalContext.current
     val access = LocalProAccess.current
     val prefs = state.preferences
@@ -53,6 +54,8 @@ fun FocusSettingsScreen(state: FocusUiState, apps: List<AppModel>, viewModel: Fo
     val recentNames = rememberRecentEntries(RECENT_SCHEDULE_NAMES)
 
     YogaScreen("Focus and timebox", onBack) {
+        item { YogaSection("Planned time") }
+        item { YogaRow("Planned breaks", summary = "A film, match or call — decided ahead", onClick = onPlannedBreaks) }
         item { YogaSection("Mindful pause") }
         item { YogaSwitchRow("Pause before distracting apps", prefs.delayEnabled, { enabled ->
             val apply = {
