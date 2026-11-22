@@ -745,6 +745,7 @@ private fun LauncherNavigation(
                 { navController.navigate("settings/usage") }, entry.arguments?.getString("details") == "true",
                 uiState.categories.associate { it.id to it.name }, blockedToday, focusState.resistedToday,
                 startWeekly = entry.arguments?.getString("week") == "true",
+                onGreyscale = { navController.navigate(VISUAL) },
                 onWeeklyReviewLeave = { within, known, minutes ->
                     yoga.reviewController.onGoodWeek(activity, within, known, minutes)
                 })

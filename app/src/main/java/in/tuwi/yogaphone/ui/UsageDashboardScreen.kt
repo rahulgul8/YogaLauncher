@@ -1,7 +1,9 @@
 package `in`.tuwi.yogaphone.ui
 
 import `in`.tuwi.yogaphone.pro.*
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
@@ -30,12 +32,13 @@ private fun minutesLabel(minutes: Long): String = if (minutes >= 60) "${minutes 
 @Composable
 fun UsageDashboardScreen(state: UsageUiState, viewModel: UsageViewModel, onBack: () -> Unit, onSettings: () -> Unit,
     openDetails: Boolean = false, categoryNames: Map<String, String> = emptyMap(), blockedToday: Int = 0,
-    resistedToday: Int = 0, startWeekly: Boolean = false,
+    resistedToday: Int = 0, startWeekly: Boolean = false, onGreyscale: () -> Unit = {},
     onWeeklyReviewLeave: (daysWithin: Int, knownDays: Int, minutes: Long) -> Unit = { _, _, _ -> }) {
     val s = state.snapshot
     val today = s.date
     var weekly by remember { mutableStateOf(startWeekly) }
     var weeklyOpened by remember { mutableStateOf(startWeekly) }
+    var insights by remember { mutableStateOf(false) }
     var day by remember(today) { mutableStateOf(today) }
     var weekPick by remember(today) { mutableStateOf<LocalDate?>(null) }
     var hourPick by remember(day) { mutableStateOf<Int?>(null) }
@@ -79,12 +82,22 @@ fun UsageDashboardScreen(state: UsageUiState, viewModel: UsageViewModel, onBack:
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val numbers = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "lnum, tnum")
 
+    val moments by produceState<UsageMoments?>(null, day, s.access, s.today.sumOf { it.foregroundMinutes }) {
+        value = if (s.access) viewModel.moments(day) else null
+    }
+    // Where the time went: apps the allowance counts, essentials, and everything else.
+    val countedPackages = countedRows.filter { it.eligible }.map { it.packageName }.toSet()
+    val essentialMinutes = rows.filter { it.packageName in s.essentialPackages && it.packageName !in countedPackages }.sumOf { it.foregroundMinutes }
+    val otherMinutes = (total - eligible - essentialMinutes).coerceAtLeast(0)
+    val countedLabel = if (p.counts == AllowanceCounts.DISTRACTING) "Distracting" else "Counted"
+
     YogaScreen("Usage", onBack) {
         item(key = "feature-introduction") { UsageIntroduction() }
         item(key = "range") {
             YogaChipRow {
-                YogaChip("Day", !weekly, onClick = { weekly = false })
-                YogaChip("Last 7 days", weekly, onClick = { weekly = true; weeklyOpened = true })
+                YogaChip("Day", !weekly && !insights, onClick = { weekly = false; insights = false })
+                YogaChip("Last 7 days", weekly && !insights, onClick = { weekly = true; insights = false; weeklyOpened = true })
+                YogaChip("Insights", insights, onClick = { insights = true; weekly = false })
             }
         }
         item(key = "picker") {
@@ -98,43 +111,24 @@ fun UsageDashboardScreen(state: UsageUiState, viewModel: UsageViewModel, onBack:
                 if (weekPick != null) YogaTextButton("Whole week", { weekPick = null }, muted = true)
             }
         }
+        // Header (design B): the whole phone, then how much of it went on distracting apps.
         item(key = "headline") {
             Column(Modifier.fillMaxWidth().padding(horizontal = ScreenMargin, vertical = 8.dp)) {
-                Text(if (recorded) minutesLabel(eligible) else "—", style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "lnum, tnum"),
+                Text(if (recorded && s.access) minutesLabel(total) else "—",
+                    style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "lnum, tnum"),
                     color = MaterialTheme.colorScheme.onBackground)
                 val body = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "lnum, tnum")
-                when {
-                    !recorded -> Text("This day wasn't recorded", style = body, color = muted)
-                    allowance == null -> Text("$scope · daily allowance is off", style = body, color = muted)
-                    focusDay == null -> {
-                        // A week's total is never compared against a daily allowance: count the days that went over instead.
-                        val overDays = dailyEligible.count { it != null && it > allowance.dailyAllowanceMinutes }
-                        Text("$scope · ${minutesLabel(allowance.dailyAllowanceMinutes.toLong())} daily allowance · $overDays over-limit ${if (overDays == 1) "day" else "days"}",
-                            style = body, color = muted)
-                    }
-                    else -> {
-                        Text("$scope · of ${minutesLabel(allowance.dailyAllowanceMinutes.toLong())} allowance", style = body, color = muted)
-                        YogaProgress(eligible.toFloat() / allowance.dailyAllowanceMinutes.coerceAtLeast(1),
-                            Modifier.padding(top = 16.dp), overLimit = eligible > allowance.dailyAllowanceMinutes)
-                        val over = eligible - allowance.dailyAllowanceMinutes
-                        val result = s.evaluation.overall
-                        when {
-                            focusDay == today && result?.state == RuleState.OVER -> Text("${minutesLabel(result.excessMinutes)} past today's limit",
-                                style = numbers, color = MaterialTheme.colorScheme.tertiary, modifier = Modifier.padding(top = 10.dp))
-                            focusDay == today && result?.state == RuleState.NEAR -> Text("${minutesLabel(result.remaining)} left today",
-                                style = numbers, color = muted, modifier = Modifier.padding(top = 10.dp))
-                            focusDay != today && over > 0 -> Text("${minutesLabel(over)} past the limit",
-                                style = numbers, color = MaterialTheme.colorScheme.tertiary, modifier = Modifier.padding(top = 10.dp))
-                            focusDay != today -> Text("Within the limit", style = numbers, color = muted, modifier = Modifier.padding(top = 10.dp))
-                        }
-                    }
-                }
-                if (s.access && recorded && total > 0) Text("${minutesLabel(total)} in all apps", style = numbers,
-                    color = muted, modifier = Modifier.padding(top = 10.dp))
-                unlocks?.let {
-                    Text("$it ${if (it == 1) "unlock" else "unlocks"}", style = numbers, color = muted, modifier = Modifier.padding(top = 6.dp))
-                }
+                Text(when {
+                    !recorded -> "This day wasn't recorded"
+                    focusDay == null -> "on your phone this week · ${minutesLabel(eligible)} $scope"
+                    else -> "on your phone · ${minutesLabel(eligible)} $scope"
+                }, style = body, color = muted)
             }
+        }
+        if (insights) {
+            usageInsights(moments, dayDetails[day]?.hours, state, today == day, muted, onGreyscale)
+            item(key = "insights-method") { YogaNote("Read from Android's activity events on this phone. Opens count each time an app comes to the front.") }
+            return@YogaScreen
         }
         if (s.access) item(key = "chart") {
             if (!weekly) {
@@ -152,6 +146,46 @@ fun UsageDashboardScreen(state: UsageUiState, viewModel: UsageViewModel, onBack:
                 Text(if (allowance != null) "Dashed line: your daily allowance. Tap a day to see it." else "Tap a day to see it.",
                     style = MaterialTheme.typography.bodySmall, color = muted, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenMargin, vertical = 8.dp))
+            }
+        }
+        // Budget (design A): time left against the allowance, or how the day or week went against it.
+        if (recorded && s.access) item(key = "budget") {
+            Column(Modifier.fillMaxWidth().padding(horizontal = ScreenMargin, vertical = 8.dp)) {
+                val title = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "lnum, tnum")
+                if (allowance == null) {
+                    YogaRow("Set a daily allowance", summary = "See how much time you have left each day", onClick = onSettings)
+                } else if (focusDay == null) {
+                    // A week's total is never compared against a daily allowance: count the days that went over instead.
+                    val overDays = dailyEligible.count { it != null && it > allowance.dailyAllowanceMinutes }
+                    Text(if (overDays == 0) "Within your limit every day" else "$overDays ${if (overDays == 1) "day" else "days"} past your limit",
+                        style = title, color = if (overDays == 0) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.tertiary)
+                    Text("${minutesLabel(allowance.dailyAllowanceMinutes.toLong())} a day $scope", style = numbers, color = muted,
+                        modifier = Modifier.padding(top = 4.dp))
+                } else {
+                    val limit = allowance.dailyAllowanceMinutes.toLong()
+                    val over = eligible - limit
+                    Text(when {
+                        over > 0 -> "${minutesLabel(over)} past your limit"
+                        focusDay == today -> "${minutesLabel(-over)} left"
+                        else -> "Within your limit"
+                    }, style = title, color = if (over > 0) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onBackground)
+                    YogaProgress(eligible.toFloat() / limit.coerceAtLeast(1), Modifier.padding(top = 12.dp), overLimit = over > 0)
+                    Text("${minutesLabel(eligible)} of your ${minutesLabel(limit)} $scope", style = numbers, color = muted,
+                        modifier = Modifier.padding(top = 8.dp))
+                }
+            }
+        }
+        if (recorded && s.access && total > 0) item(key = "split-title") { YogaSection("Where the time went") }
+        if (recorded && s.access && total > 0) item(key = "split") {
+            Column(Modifier.fillMaxWidth().padding(horizontal = ScreenMargin)) {
+                SplitBar(listOf(eligible to MaterialTheme.colorScheme.primary, essentialMinutes to MaterialTheme.colorScheme.onSurfaceVariant,
+                    otherMinutes to MaterialTheme.colorScheme.outlineVariant))
+                Text(buildList {
+                    add("$countedLabel ${minutesLabel(eligible)}")
+                    if (essentialMinutes > 0) add("Essential ${minutesLabel(essentialMinutes)}")
+                    if (otherMinutes > 0) add("Other ${minutesLabel(otherMinutes)}")
+                }.joinToString(" · "), style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "lnum, tnum"),
+                    color = muted, modifier = Modifier.padding(top = 8.dp))
             }
         }
         item(key = "rules") { YogaTextButton("Edit usage rules", onSettings, Modifier.padding(horizontal = TextButtonInset)) }
@@ -202,22 +236,29 @@ fun UsageDashboardScreen(state: UsageUiState, viewModel: UsageViewModel, onBack:
                     items(categories, key = { "category:${it.first}" }) { (name, minutes) -> YogaRow(name,
                         trailing = { Text(minutesLabel(minutes), style = MaterialTheme.typography.bodyMedium, color = muted) }) }
                 }
-                item(key = "apps-title") { YogaSection("Apps") }
                 if (byApp.isEmpty()) item(key = "apps-empty") { YogaNote("No foreground app time was recorded in this period.") }
-                items(byApp, key = { "app:${it.first}" }) { (pkg, minutes) ->
+                val (countedApps, otherApps) = byApp.partition { it.first in countedPackages }
+                val opens = if (focusDay == day && !weekly) moments?.opens.orEmpty() else emptyMap()
+                for ((group, list) in listOf("$countedLabel apps" to countedApps, "Other apps" to otherApps)) {
+                if (list.isEmpty()) continue
+                item(key = "apps-title:$group") { YogaSection(group) }
+                items(list, key = { "app:${it.first}" }) { (pkg, minutes) ->
                     val app = state.apps.firstOrNull { it.appPackage == pkg }
                     Column(Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(enabled = app != null) { selected = app }
                         .padding(horizontal = ScreenMargin, vertical = 12.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(Modifier.weight(1f, fill = false).padding(end = 12.dp)) {
                                 Text(app?.displayLabel ?: s.appLabels[pkg] ?: "App", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
-                                Text(when { pkg in s.essentialPackages -> "Essential"; app?.isDistracting == true -> "Distracting"; else -> "Normal" },
-                                    style = MaterialTheme.typography.bodySmall, color = muted)
+                                Text(listOfNotNull(
+                                    when { pkg in s.essentialPackages -> "Essential"; app?.isDistracting == true -> "Distracting"; else -> "Normal" },
+                                    opens[pkg]?.let { "$it ${if (it == 1) "open" else "opens"}" },
+                                ).joinToString(" · "), style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "lnum, tnum"), color = muted)
                             }
                             Text(minutesLabel(minutes), style = numbers, color = muted)
                         }
                         YogaProgress(minutes.toFloat() / maximum, Modifier.padding(top = 10.dp))
                     }
+                }
                 }
                 if (focusDay == null) item(key = "week-note") { YogaNote("${s.knownDays.size} of 7 days recorded. Missing days are not treated as zero. Historical eligibility is saved when sampled; comparisons use your current daily allowance.") }
             }
@@ -226,6 +267,70 @@ fun UsageDashboardScreen(state: UsageUiState, viewModel: UsageViewModel, onBack:
     }
     selected?.let { UsageAppSheet(it, state, viewModel) { selected = null } }
     if (details && access.allows(ProFeature.VALUE_OF_TIME)) TimeValueDetailsSheet(state, { details = false }, viewModel::snooze)
+}
+
+/** One thick bar split into parts; zero parts take no space. */
+@Composable
+private fun SplitBar(parts: List<Pair<Long, androidx.compose.ui.graphics.Color>>) {
+    val shown = parts.filter { it.first > 0 }
+    Row(Modifier.fillMaxWidth().height(8.dp).clip(androidx.compose.foundation.shape.CircleShape),
+        horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        shown.forEach { (minutes, color) ->
+            Box(Modifier.weight(minutes.toFloat()).fillMaxHeight().background(color))
+        }
+    }
+}
+
+/**
+ * Insights (design B's stats): the longest stretch, pickups, the first look, the most-opened app and the hardest
+ * hours of the day, each with one line of context. Shown under the day header, for the day in the stepper.
+ */
+private fun androidx.compose.foundation.lazy.LazyListScope.usageInsights(
+    moments: UsageMoments?, hours: List<Long>?, state: UsageUiState, isToday: Boolean,
+    muted: androidx.compose.ui.graphics.Color, onGreyscale: () -> Unit,
+) {
+    fun label(pkg: String) = state.apps.firstOrNull { it.appPackage == pkg }?.displayLabel ?: state.snapshot.appLabels[pkg] ?: "An app"
+    val time = java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT)
+    fun clock(millis: Long) = java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault()).toLocalTime().format(time)
+    if (moments == null) {
+        item(key = "insights-empty") { YogaNote("Insights need Usage access, and Android keeps the details for about a week.") }
+        return
+    }
+    item(key = "insights-title") { YogaSection("Moments that mattered") }
+    moments.longest?.let { stretch ->
+        item(key = "insight-longest") {
+            InsightRow("Longest stretch", minutesLabel(stretch.millis / 60_000), "${label(stretch.packageName)}, from ${clock(stretch.startAt)}", muted)
+        }
+    }
+    if (moments.pickups > 0) item(key = "insight-pickups") {
+        val gap = if (isToday) moments.minutesBetweenPickups(System.currentTimeMillis()) else null
+        InsightRow("Pickups", moments.pickups.toString(), gap?.let { "About every $it minutes" } ?: "Times you unlocked the phone", muted)
+    }
+    moments.firstPickupAt?.let { first ->
+        item(key = "insight-first") { InsightRow("First look", clock(first), "Your first unlock of the day", muted) }
+    }
+    moments.opens.maxByOrNull { it.value }?.let { (pkg, count) ->
+        item(key = "insight-opened") { InsightRow("Most opened", "$count×", label(pkg), muted) }
+    }
+    hours?.let(UsageMoments::hardestWindow)?.let { (startHour, share) ->
+        item(key = "insight-hardest") {
+            val range = java.time.LocalTime.of(startHour, 0).format(time) + "–" + java.time.LocalTime.of((startHour + 3) % 24, 0).format(time)
+            InsightRow("Hardest time", range, "$share% of the day's distracting time", muted)
+            if (startHour >= 19) YogaTextButton("Turn the phone grey at bedtime", onGreyscale, Modifier.padding(horizontal = TextButtonInset))
+        }
+    }
+}
+
+@Composable
+private fun InsightRow(title: String, value: String, detail: String, muted: androidx.compose.ui.graphics.Color) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = ScreenMargin, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = MaterialTheme.colorScheme.onBackground)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = muted)
+        }
+        Text(value, style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "lnum, tnum"), color = MaterialTheme.colorScheme.onBackground)
+    }
 }
 
 /** "‹ Yesterday ›": steps one day at a time through the stored week, like Digital Wellbeing's date switcher. */

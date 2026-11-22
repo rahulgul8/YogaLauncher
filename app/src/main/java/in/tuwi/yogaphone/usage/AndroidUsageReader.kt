@@ -89,6 +89,35 @@ class AndroidUsageReader(private val context: Context) {
             DayUsage(excludeUsagePackages(calculator.calculate(events, start, end, now), excluded), hours, unlocks)
         }.getOrNull()
     }
+
+    /** Opens, the longest stretch and the first pickup for [date]. Read live: events are kept by Android for about a week. */
+    fun readMoments(date: LocalDate, now: Long = System.currentTimeMillis()): UsageMoments? {
+        if (!UsageAccess.granted(context)) return null
+        val zone = ZoneId.systemDefault()
+        val start = date.atStartOfDay(zone).toInstant().toEpochMilli()
+        val end = minOf(date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli(), now)
+        if (end <= start) return null
+        return runCatching {
+            // From an hour before midnight, so a stretch already running at midnight has its app.
+            val source = context.getSystemService(UsageStatsManager::class.java).queryEvents(start - 3_600_000, end) ?: return null
+            val events = mutableListOf<ForegroundEvent>()
+            val event = UsageEvents.Event()
+            while (source.hasNextEvent()) {
+                source.getNextEvent(event)
+                val type = when {
+                    event.eventType == UsageEvents.Event.SCREEN_NON_INTERACTIVE -> ForegroundEvent.Type.SCREEN_OFF
+                    event.eventType == UsageEvents.Event.SCREEN_INTERACTIVE -> ForegroundEvent.Type.SCREEN_ON
+                    Build.VERSION.SDK_INT >= 28 && event.eventType == UsageEvents.Event.KEYGUARD_SHOWN -> ForegroundEvent.Type.LOCKED
+                    Build.VERSION.SDK_INT >= 28 && event.eventType == UsageEvents.Event.KEYGUARD_HIDDEN -> ForegroundEvent.Type.UNLOCKED
+                    event.eventType == UsageEvents.Event.DEVICE_SHUTDOWN -> ForegroundEvent.Type.SHUTDOWN
+                    event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND -> ForegroundEvent.Type.RESUMED
+                    else -> null
+                }
+                if (type != null) events += ForegroundEvent(event.packageName.orEmpty(), event.timeStamp, type, event.className)
+            }
+            UsageMoments.from(events, start, end, excludedPackages(), now)
+        }.getOrNull()
+    }
 }
 
 internal fun <T> excludeUsagePackages(values: Map<String, T>, excluded: Set<String>): Map<String, T> =
