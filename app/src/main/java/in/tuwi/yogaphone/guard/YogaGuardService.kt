@@ -2,7 +2,6 @@ package `in`.tuwi.yogaphone.guard
 
 import `in`.tuwi.yogaphone.pro.*
 import android.accessibilityservice.AccessibilityService
-import android.animation.ValueAnimator
 import android.app.KeyguardManager
 import android.content.*
 import android.content.pm.PackageManager
@@ -84,14 +83,14 @@ class YogaGuardService : AccessibilityService() {
     private var learningTickAt: Long? = null
     private var focusGate = LearningFocusGate()
     private var gate = ShortsGate()
+    private var shortsCounter = ShortsCounter()
+    private var shortsFingerprint = ""
+    private var shortsCountPending = true
     private var ticker: Job? = null
     private var pill: TextView? = null
-    private var passPill = false
-    private var passPillUpdatedAt = 0L
-    private var passPillSurface: GuardSurface? = null
     private var card: TextView? = null
     private var cardRemoval: Job? = null
-    private var flame: ValueAnimator? = null
+    private var flame: FlameDrawable? = null
     private var collapsed = false
     private var pillAction: (() -> Unit)? = null
     private var pillY = 80
@@ -126,7 +125,7 @@ class YogaGuardService : AccessibilityService() {
             learningPro = ProGate.allows(ProFeature.LEARNING_VIDEOS, yoga.proRepository.current())
             launch { yoga.proRepository.state.collect {
                 learningPro = ProGate.allows(ProFeature.LEARNING_VIDEOS, it)
-                if (!ProGate.allows(ProFeature.VALUE_OF_TIME, it) && !learningOn() && !passPill) hidePill()
+                if (!ProGate.allows(ProFeature.VALUE_OF_TIME, it) && !learningOn() && detected == null) hidePill()
                 restartTicker()
             } }
             launch { yoga.learningPrefs.preferences.collect {
@@ -135,12 +134,22 @@ class YogaGuardService : AccessibilityService() {
                 if (learningOn() != wasOn) restartTicker()
                 inspect = true; requests.trySend(Unit)
             } }
-            gate = ShortsGate(yoga.guardPrefs.daily.first())
+            val storedDaily = yoga.guardPrefs.daily.first()
+            gate = ShortsGate(storedDaily)
+            shortsCounter = ShortsCounter(storedDaily)
             savedDaily = canonical(gate.daily)
             launch {
                 yoga.guardPrefs.daily.distinctUntilChanged().collect { stored ->
                     // A delete/reset/import is authoritative, including while the service is connected.
-                    if (canonical(stored) != savedDaily) { gate = ShortsGate(stored); savedDaily = canonical(stored); detected = null; inspect = true }
+                    if (canonical(stored) != savedDaily) {
+                        gate = ShortsGate(stored)
+                        shortsCounter = ShortsCounter(stored)
+                        savedDaily = canonical(stored)
+                        detected = null
+                        shortsFingerprint = ""
+                        shortsCountPending = true
+                        inspect = true
+                    }
                 }
             }
             launch {
@@ -221,12 +230,15 @@ class YogaGuardService : AccessibilityService() {
                 detected = null; hidePill()
             }
             if (activityClass != null) foregroundActivity = activityClass
-            if (serviceActive()) { inspect = true; requests.trySend(Unit) }
-        } else if (serviceActive() && event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
+            if (serviceActive()) { shortsCountPending = true; inspect = true; requests.trySend(Unit) }
+        } else if (serviceActive() && event.eventType in setOf(
+                AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
+                AccessibilityEvent.TYPE_VIEW_SCROLLED,
+            ) &&
             pkg == foreground) {
             // Some keyboards close without another activity/window-state event.
             obstructed = false
-            inspect = true; requests.trySend(Unit)
+            shortsCountPending = true; inspect = true; requests.trySend(Unit)
         }
     }
 
@@ -252,6 +264,7 @@ class YogaGuardService : AccessibilityService() {
             liveSuspended = true
             detected = null; watchInfo = WatchInfo(); learningNow = false; learningTickAt = null; hidePill(); hideCard()
             gate.evaluate(null, now, today(), preferences.surfaces)
+            shortsCounter.evaluate(null, "", System.currentTimeMillis(), today())
             saveDailyIfChanged()
             return
         }
@@ -336,6 +349,7 @@ class YogaGuardService : AccessibilityService() {
         if (inspect && now - lastInspection >= 500) {
             inspect = false
             lastInspection = now
+            val previousDetected = detected
             val detectionSurfaces = enabled + if (learningOn()) setOf(GuardSurface.YOUTUBE) else emptySet()
             detected = if (!sensitive && pkg in ShortsDetector.supportedPackages(detectionSurfaces)) {
                 ShortsDetector.detectByClass(pkg, foregroundActivity, detectionSurfaces) ?: rootInActiveWindow?.let { root ->
@@ -349,6 +363,13 @@ class YogaGuardService : AccessibilityService() {
                     else { recycle(root); WatchInfo() }
                 } ?: WatchInfo()
             } else WatchInfo()
+            if (detected != previousDetected) shortsCountPending = true
+            shortsFingerprint = if (detected != null && shortsCountPending) {
+                rootInActiveWindow?.let { root ->
+                    if (root.packageName?.toString() == pkg) ShortsDetector.fingerprint(pkg, AndroidNode(root), detected!!)
+                    else { recycle(root); "" }
+                }.orEmpty()
+            } else if (detected == null) "" else shortsFingerprint
         }
         val learningEnabled = learningOn()
         val focusActive = learningEnabled && yoga.focusRepository.activeFocus.first() != null
@@ -366,29 +387,60 @@ class YogaGuardService : AccessibilityService() {
             if (focusActive) emptyMap() else preferences.passUntil, System.currentTimeMillis())
         val focusAction = focusGate.evaluate(focusDecision != YouTubeFocusAction.ALLOW, now)
         updateLearningClock(now, learningNow, today())
-        saveDailyIfChanged()
         if (token != generation || !serviceActive()) return
         val effectiveAction = if (action != GateAction.NONE) action else focusAction
         if (effectiveAction != GateAction.NONE) {
+            if (action != GateAction.NONE) {
+                shortsCounter.blocked(detected, today())
+                shortsCountPending = false
+            }
             performGlobalAction(if (effectiveAction == GateAction.HOME) GLOBAL_ACTION_HOME else GLOBAL_ACTION_BACK)
             if (action != GateAction.NONE) detected?.let { showBlockCard(it, yoga.guardPrefs.consumeExpiredPass(it, System.currentTimeMillis())) }
             else showLearningBlockCard(watchInfo.channel)
             // Verify the destination before the next decision (including first-screen/deep-link fallback).
             inspect = true
-            if (action == GateAction.NONE) { hidePill(); return }
-        }
-        val passSurface = detected
-        val left = passSurface?.let { preferences.passExpiry(it) - System.currentTimeMillis() } ?: 0L
-        if (passSurface != null && left > 0 && !sensitive && pkg != packageName && pkg !in homePackages) {
-            val text = "${passSurface.shortName()} \u00b7 ${(left + 59_999) / 60_000} min left"
-            if (!passPill || passPillSurface != passSurface || now - passPillUpdatedAt >= 30_000) {
-                showPill(text, text, calm = true, isPass = true)
-                passPillUpdatedAt = now
-                passPillSurface = passSurface
-            }
+            hidePill()
+            saveDailyIfChanged()
             return
         }
-        if (passPill) hidePill()
+        val surfaceAllowsPlayback = detected?.takeIf { it in enabled }?.let { surface ->
+            val settings = surfaceSettings[surface] ?: return@let false
+            val pass = !focusActive && preferences.passExpiry(surface) > System.currentTimeMillis()
+            val allowance = settings.allowanceMinutes > 0 &&
+                (gate.daily.usedMillis[surface] ?: 0L) < settings.allowanceMinutes.toLong() * 60_000
+            settings.enabled && (pass || allowance)
+        } ?: false
+        // Gate action debouncing can return NONE between repeated Back/Home actions; that is still blocked playback.
+        if (detected != null && !surfaceAllowsPlayback) {
+            shortsCounter.blocked(detected, today())
+            shortsCountPending = false
+            saveDailyIfChanged()
+            hidePill()
+            return
+        }
+        if (detected == null) {
+            shortsCounter.evaluate(null, "", System.currentTimeMillis(), today())
+        } else if (shortsCountPending) {
+            shortsCounter.evaluate(detected, shortsFingerprint, System.currentTimeMillis(), today())
+            gate.updateWatched(shortsCounter.daily)
+            shortsCountPending = false
+        }
+        saveDailyIfChanged()
+        val shortsTotal = gate.daily.watched.values.sum()
+        // A pass still shows how long it has left (J2), now beside the day's count.
+        val passLeft = detected?.let { preferences.passExpiry(it) - System.currentTimeMillis() }?.takeIf { it > 0 }
+        val shortsText = detected?.let { "$shortsTotal Shorts today" + (passLeft?.let { " · ${(it + 59_999) / 60_000} min left" } ?: "") }
+        val shortsAction: (() -> Unit)? = shortsText?.let {
+            {
+                startActivity(Intent(this, `in`.tuwi.yogaphone.MainActivity::class.java)
+                    .setAction(`in`.tuwi.yogaphone.MainActivity.ACTION_SHORTS_TODAY)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+            }
+        }
+        fun showShortsOnly() {
+            if (shortsText != null) showPill(shortsText, "$shortsTotal short videos watched today.", action = shortsAction)
+            else hidePill()
+        }
         if (learningNow) {
             val seconds = yoga.learningPrefs.seconds(today(), LearningDetector.YOUTUBE_PACKAGE) + learningPendingMillis / 1_000
             showPill("Learning · ${seconds / 60} min", "Learning video, ${seconds / 60} minutes today.", calm = true)
@@ -404,7 +456,7 @@ class YogaGuardService : AccessibilityService() {
                 scope.launch { yoga.learningPrefs.add(channel); showAddedCard(channel); inspect = true; requests.trySend(Unit) }
             }
         }
-        fun idle() { if (offerChannel != null) showOffer(false) else hidePill() }
+        fun idle() { if (shortsText != null) showShortsOnly() else if (offerChannel != null) showOffer(false) else hidePill() }
         if (offerChannel != null && learningPreferences.titleHints && LearningChannels.suggestsLearning(watchInfo.title)) {
             showOffer(true); return
         }
@@ -440,8 +492,11 @@ class YogaGuardService : AccessibilityService() {
         }
         val formatted = BurnMeter.format(amount, usage.hourlyAmount(), usage.currency)
         val currencyName = if (usage.currency == "INR") "rupees" else runCatching { Currency.getInstance(usage.currency).displayName }.getOrDefault(usage.currency)
-        showPill(if (preferences.style == GuardStyle.BURNING) "🔥 $formatted burning" else "$formatted of time past your limit",
-            "Time value past your limit, ${amount.setScale(BurnMeter.fractionDigits(usage.hourlyAmount(), usage.currency), java.math.RoundingMode.HALF_UP)} $currencyName. Illustrative, not money spent.")
+        val valueText = if (preferences.style == GuardStyle.BURNING) "$formatted burning" else "$formatted of time past your limit"
+        showPill(listOfNotNull(shortsText, valueText).joinToString(" \u00b7 "),
+            (if (shortsText != null) "$shortsTotal short videos watched today. " else "") +
+                "Time value past your limit, ${amount.setScale(BurnMeter.fractionDigits(usage.hourlyAmount(), usage.currency), java.math.RoundingMode.HALF_UP)} $currencyName. Illustrative, not money spent.",
+            action = shortsAction)
     }
 
     // Updates arrive both from the 1 s ticker and from content-change events, so intervals are often
@@ -471,7 +526,9 @@ class YogaGuardService : AccessibilityService() {
     private fun canonical(value: GuardDaily) = value.copy(
         passes = emptyMap(), resisted = emptyMap(),
         blocks = GuardSurface.entries.associateWith { value.blocks[it] ?: 0 },
-        usedMillis = GuardSurface.entries.associateWith { value.usedMillis[it] ?: 0L })
+        usedMillis = GuardSurface.entries.associateWith { value.usedMillis[it] ?: 0L },
+        watched = GuardSurface.entries.associateWith { value.watched[it] ?: 0 },
+        watchedByHour = (0..23).associateWith { value.watchedByHour[it] ?: 0 })
     private suspend fun saveDailyIfChanged() {
         val next = canonical(gate.daily)
         if (savedDaily != next) {
@@ -530,16 +587,14 @@ class YogaGuardService : AccessibilityService() {
         }
     }
     private fun dp(value: Int) =(value * resources.displayMetrics.density).toInt()
-    private fun showPill(text: String, description: String, calm: Boolean = false, isPass: Boolean = false, action: (() -> Unit)? = null) {
-        passPill = isPass
+    private fun showPill(text: String, description: String, calm: Boolean = false, action: (() -> Unit)? = null) {
         pillAction = action
         val view = pill ?: label().also { v ->
             pill = v
             var downY = 0f; var startY = 0; var dragging = false
             v.setOnClickListener {
                 val currentAction = pillAction
-                if (passPill) Unit
-                else if (!collapsed && currentAction != null) currentAction()
+                if (currentAction != null) currentAction()
                 else { collapsed = !collapsed; requests.trySend(Unit) }
             }
             v.setOnTouchListener { _, event ->
@@ -558,19 +613,28 @@ class YogaGuardService : AccessibilityService() {
             windows.addView(v, params(pillY))
         }
         view.setTextColor(if (calm) overlayTokens.accent.toArgb() else overlayTokens.text.toArgb())
-        view.text = if (passPill) text else if (collapsed) { if (calm) "Learning" else "🔥" } else if (!calm && preferences.style == GuardStyle.BURNING) {
+        val showFlame = !calm
+        val drawable = if (showFlame) (flame ?: FlameDrawable().also { flame = it }) else null
+        drawable?.let {
+            it.flameColor = overlayTokens.ember.toArgb()
+            val size = view.lineHeight.takeIf { it > 0 } ?: dp(18)
+            it.setBounds(0, 0, size, size)
+            view.compoundDrawablePadding = dp(6)
+        }
+        view.setCompoundDrawables(drawable, null, null, null)
+        view.text = if (collapsed) { if (calm) "Learning" else "" } else if (!calm && preferences.style == GuardStyle.BURNING) {
             SpannableString(text).apply {
-                val start = text.indexOf(' ').let { if (it < 0) 0 else it + 1 }
+                val start = text.lastIndexOf(" \u00b7 ").let { if (it < 0) 0 else it + 3 }
                 val end = text.lastIndexOf(" burning").let { if (it < start) text.length else it }
                 setSpan(ForegroundColorSpan(overlayTokens.ember.toArgb()), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
         } else text
-        view.contentDescription = description + if (passPill) " Drag to move." else if (collapsed) " Tap to expand." else if (action != null) " Tap to add. Drag to move." else " Tap to collapse. Drag to move."
-        val animate = !passPill && !calm && preferences.style == GuardStyle.BURNING && Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f
-        if (animate && flame == null) {
-            flame = ValueAnimator.ofFloat(1f, 0.86f, 1f).apply { duration = 1_800; repeatCount = ValueAnimator.INFINITE
-                addUpdateListener { view.alpha = it.animatedValue as Float }; start() }
-        } else if (!animate) { flame?.cancel(); flame = null; view.alpha = 1f }
+        view.contentDescription = description + if (action != null) " Tap to open. Drag to move." else if (collapsed) " Tap to expand." else " Tap to collapse. Drag to move."
+        val animate = showFlame && preferences.style == GuardStyle.BURNING &&
+            Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f
+        if (animate) drawable?.start() else drawable?.stop()
+        if (!showFlame) { flame?.stop(); flame = null }
+        view.alpha = 1f
     }
     private fun showBlockCard(surface: GuardSurface, expiredMinutes: Int? = null) {
         hideCard()
@@ -620,7 +684,7 @@ class YogaGuardService : AccessibilityService() {
         windows.addView(card, params(dp(140)))
         cardRemoval = scope.launch { delay(2_000); hideCard() }
     }
-    private fun hidePill() { passPill = false; passPillSurface = null; flame?.cancel(); flame = null; pillAction = null; pill?.let { runCatching { windows.removeView(it) } }; pill = null }
+    private fun hidePill() { flame?.stop(); flame = null; pillAction = null; pill?.let { runCatching { windows.removeView(it) } }; pill = null }
     private fun hideCard() { cardRemoval?.cancel(); cardRemoval = null; card?.let { runCatching { windows.removeView(it) } }; card = null }
     override fun onInterrupt() {
         generation++; detected = null; hidePill(); hideCard()

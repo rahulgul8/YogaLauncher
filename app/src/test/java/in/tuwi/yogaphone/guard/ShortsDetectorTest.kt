@@ -5,8 +5,8 @@ import org.junit.Test
 
 class ShortsDetectorTest {
     private class Node(override val viewId: String? = null, override val text: CharSequence? = null,
+        override val className: String? = null,
         val children: List<Node> = emptyList()) : NodeView {
-        override val className: String? = null
         override val contentDescription: CharSequence? = null
         override val childCount get() = children.size
         var recycled = false
@@ -81,6 +81,18 @@ class ShortsDetectorTest {
         }
         assertTrue(ShortsDetector.supportedPackages(setOf(GuardSurface.WHATSAPP_STATUS)).containsAll(ShortsDetector.whatsappPackages))
         assertTrue(ShortsDetector.supportedPackages(emptySet()).intersect(ShortsDetector.whatsappPackages).isEmpty())
+    }
+
+    @Test fun fingerprintUsesTextViewsUnderThePagerWithoutReturningTheirText() {
+        val author = Node(text = "Author name", className = "android.widget.TextView")
+        val caption = Node(text = "A private caption", className = "android.widget.TextView")
+        val pager = Node("com.google.android.youtube:id/reel_recycler", children = listOf(author, caption))
+        val root = Node(children = listOf(pager))
+        val fingerprint = ShortsDetector.fingerprint("com.google.android.youtube", root, GuardSurface.YOUTUBE)
+        assertTrue(fingerprint.isNotBlank())
+        assertFalse(fingerprint.contains("Author name"))
+        assertFalse(fingerprint.contains("private caption"))
+        assertTrue(root.recycled && pager.recycled && author.recycled && caption.recycled)
     }
 
 }

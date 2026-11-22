@@ -38,9 +38,11 @@ data class GuardPreferences(
 data class GuardDaily(val date: String = "", val blocks: Map<GuardSurface, Int> = emptyMap(),
     val usedMillis: Map<GuardSurface, Long> = emptyMap(),
     val passes: Map<GuardSurface, Int> = emptyMap(),
-    val resisted: Map<GuardSurface, Int> = emptyMap())
+    val resisted: Map<GuardSurface, Int> = emptyMap(),
+    val watched: Map<GuardSurface, Int> = emptyMap(),
+    val watchedByHour: Map<Int, Int> = emptyMap())
 
-/** Gate owns blocks/time; transactional preferences own choices. Never resurrect an older day. */
+/** Gate owns blocks/time/watched totals; transactional preferences own choices. Never resurrect an older day. */
 fun mergeGuardDaily(stored: GuardDaily, gate: GuardDaily): GuardDaily = when {
     stored.date > gate.date -> stored
     stored.date == gate.date -> gate.copy(passes = stored.passes, resisted = stored.resisted)

@@ -183,6 +183,7 @@ class MainActivity : ComponentActivity() {
     private val usageViewModel: UsageViewModel by viewModels()
     private val focusViewModel: FocusViewModel by viewModels()
     private var usageRequest by mutableIntStateOf(0)
+    private var shortsRequest by mutableIntStateOf(0)
     private lateinit var appChangeReceiver: AppChangeReceiver
     /** A work profile turning on, off, or being added or removed. Only runtime-registered receivers get these. */
     private val workProfileReceiver = object : android.content.BroadcastReceiver() {
@@ -215,10 +216,11 @@ class MainActivity : ComponentActivity() {
         readReviewPreview(intent)
         readLimitRequest(intent)
         if (intent.action == UsageNotifications.ACTION_DETAILS) usageRequest++
+        if (intent.action == ACTION_SHORTS_TODAY) shortsRequest++
         if (intent.action == QuietRepository.ACTION_OPEN_DIGEST) digestRequest++
         if (intent.action == InsightsRepository.ACTION_OPEN_INSIGHTS) insightsRequest++
         setContent {
-            YogaLauncherApp(viewModel, usageViewModel, focusViewModel, homeRequest, homeAgainRequest, usageRequest,
+            YogaLauncherApp(viewModel, usageViewModel, focusViewModel, homeRequest, homeAgainRequest, usageRequest, shortsRequest,
                 digestRequest, insightsRequest, externalLimitRequest, ::clearLimitRequest)
         }
     }
@@ -230,6 +232,7 @@ class MainActivity : ComponentActivity() {
         readReviewPreview(intent)
         readLimitRequest(intent)
         if (intent.action == UsageNotifications.ACTION_DETAILS) usageRequest++
+        if (intent.action == ACTION_SHORTS_TODAY) shortsRequest++
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
             if (stoppedSinceResume) homeRequest++ else homeAgainRequest++
         }
@@ -310,6 +313,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val ACTION_TIME_UP = "in.tuwi.yogaphone.TIME_UP"
+        const val ACTION_SHORTS_TODAY = "in.tuwi.yogaphone.SHORTS_TODAY"
         const val EXTRA_LIMIT_PACKAGE = "limit_package"
         const val EXTRA_LIMIT_LABEL = "limit_label"
         const val EXTRA_LIMIT_MINUTES = "limit_minutes"
@@ -321,7 +325,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun YogaLauncherApp(viewModel: MainViewModel, usageViewModel: UsageViewModel, focusViewModel: FocusViewModel,
-    homeRequest: Int, homeAgainRequest: Int, usageRequest: Int, digestRequest: Int, insightsRequest: Int,
+    homeRequest: Int, homeAgainRequest: Int, usageRequest: Int, shortsRequest: Int, digestRequest: Int, insightsRequest: Int,
     externalLimitRequest: ExternalLimitRequest?, onLimitHandled: () -> Unit) {
     val uiState by viewModel.uiState.collectAsState()
     val pro by (androidx.compose.ui.platform.LocalContext.current.applicationContext as YogaApplication).proRepository.state.collectAsState()
@@ -354,7 +358,7 @@ private fun YogaLauncherApp(viewModel: MainViewModel, usageViewModel: UsageViewM
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             `in`.tuwi.yogaphone.ui.IntroActionHost {
                 LauncherNavigation(viewModel, usageViewModel, focusViewModel, focusState, uiState, homeRequest, homeAgainRequest,
-                    usageRequest, digestRequest, greyReason, quietPrefs, quiet, insightsRequest, externalLimitRequest, onLimitHandled)
+                    usageRequest, shortsRequest, digestRequest, greyReason, quietPrefs, quiet, insightsRequest, externalLimitRequest, onLimitHandled)
             }
         }
     }
@@ -370,6 +374,7 @@ private fun LauncherNavigation(
     homeRequest: Int,
     homeAgainRequest: Int,
     usageRequest: Int,
+    shortsRequest: Int,
     digestRequest: Int,
     greyReason: GreyReason?,
     quietPrefs: QuietPreferences,
@@ -459,6 +464,9 @@ private fun LauncherNavigation(
     }
     LaunchedEffect(usageRequest) {
         if (usageRequest > 0) navController.navigate("usage?details=true") { launchSingleTop = true }
+    }
+    LaunchedEffect(shortsRequest) {
+        if (shortsRequest > 0) navController.navigate("usage?shorts=true") { launchSingleTop = true }
     }
     val route = navController.currentBackStackEntryAsState().value?.destination?.route
     LaunchedEffect(resumed, route, onboardingVersion, usageState.snapshot.evaluation.overall?.state) {
@@ -736,9 +744,10 @@ private fun LauncherNavigation(
             AdvancedSettingsScreen({ navController.popBackStack() }, viewModel::resetCustomLabels) { navController.navigate(LEAVE) }
         }
         composable(LEAVE) { LeaveYogaScreen { navController.popBackStack() } }
-        composable("usage?details={details}&week={week}", arguments = listOf(
+        composable("usage?details={details}&week={week}&shorts={shorts}", arguments = listOf(
             androidx.navigation.navArgument("details") { defaultValue = "false" },
-            androidx.navigation.navArgument("week") { defaultValue = "false" })) { entry ->
+            androidx.navigation.navArgument("week") { defaultValue = "false" },
+            androidx.navigation.navArgument("shorts") { defaultValue = "false" })) { entry ->
             val guardDaily by yoga.guardPrefs.daily.collectAsState(initial = GuardDaily())
             val guardDate = rememberGuardDate()
             val blockedToday = if (guardDaily.date == guardDate) guardDaily.blocks.values.sum() else 0
@@ -747,6 +756,8 @@ private fun LauncherNavigation(
                 uiState.categories.associate { it.id to it.name }, blockedToday, focusState.resistedToday,
                 startWeekly = entry.arguments?.getString("week") == "true",
                 onGreyscale = { navController.navigate(VISUAL) },
+                shortsDaily = guardDaily,
+                scrollToShorts = entry.arguments?.getString("shorts") == "true",
                 onWeeklyReviewLeave = { within, known, minutes ->
                     yoga.reviewController.onGoodWeek(activity, within, known, minutes)
                 })

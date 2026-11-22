@@ -12,6 +12,12 @@ class ShortsGate(initialDaily: GuardDaily = GuardDaily()) {
     private val backs = mutableListOf<Long>()
     private var escalated = false
 
+    /** The gate remains the single persisted owner of daily aggregates. */
+    fun updateWatched(value: GuardDaily) {
+        if (daily.date != value.date) daily = GuardDaily(date = value.date)
+        daily = daily.copy(watched = value.watched, watchedByHour = value.watchedByHour)
+    }
+
     fun evaluate(detected: GuardSurface?, nowMillis: Long, date: String,
         settings: Map<GuardSurface, SurfaceSettings>, passUntil: Map<GuardSurface, Long> = emptyMap(),
         nowEpoch: Long = 0L): GateAction {
