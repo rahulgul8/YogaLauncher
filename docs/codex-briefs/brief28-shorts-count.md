@@ -15,7 +15,7 @@ Android, Kotlin, Compose. Package `in.tuwi.yogaphone`; sources in `app/src/main/
 - The fingerprint is used in memory only. Never store or log caption text.
 
 ## The flame
-`guard/FlameDrawable.kt` already exists (Claude wrote it). It's an animated `Drawable` with `start()`/`stop()` and a `tint` set from the pill's colours. In `showPill` (`YogaGuardService.kt` around 533–575), remove the 🔥 emoji from all three strings and the alpha `ValueAnimator` (`flame`). Instead set the drawable as the TextView's start compound drawable (size: the text's line height), call `start()` when the pill animates and `stop()` in `hidePill`. The collapsed pill shows the flame alone. Respect `Settings.Global.ANIMATOR_DURATION_SCALE == 0` (call `stop()` and show the still frame).
+`guard/FlameDrawable.kt` already exists (Claude wrote it). It's an animated `Drawable` with `start()`/`stop()` and a `flameColor` set from the pill's colours. In `showPill` (`YogaGuardService.kt` around 533–575), remove the 🔥 emoji from all three strings and the alpha `ValueAnimator` (`flame`). Instead set the drawable as the TextView's start compound drawable (size: the text's line height), call `start()` when the pill animates and `stop()` in `hidePill`. The collapsed pill shows the flame alone. Respect `Settings.Global.ANIMATOR_DURATION_SCALE == 0` (call `stop()` and show the still frame).
 
 ## Disclosure
 Add "the number of Shorts, Reels and Status videos you watch each day" to the saved-data sentence in `ui/GuardDisclosureDialog.kt`, and the same in `docs/launch/privacy-policy.md`.

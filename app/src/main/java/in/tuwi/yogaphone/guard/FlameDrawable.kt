@@ -17,13 +17,13 @@ import kotlin.math.sin
 
 /**
  * The value-of-time flame: three layered tongues (outer, middle, core) drawn with gradients, each swaying and
- * breathing on its own slow rhythm, over a soft glow. Colours come from [tint] (the look's warm accent), so it
+ * breathing on its own slow rhythm, over a soft glow. Colours come from [flameColor] (the look's warm accent), so it
  * belongs to Obsidian, Stone and Midnight Sage alike. Stopped, it shows a calm still frame.
  *
  * [intensity] 0..1 makes the flame taller and quicker as more time burns.
  */
-class FlameDrawable(tint: Int = 0xFFE0A050.toInt()) : Drawable(), Animatable {
-    var tint: Int = tint
+class FlameDrawable(flameColor: Int = 0xFFE0A050.toInt()) : Drawable(), Animatable {
+    var flameColor: Int = flameColor
         set(value) { field = value; shadersFor = null; invalidateSelf() }
     var intensity: Float = 0.4f
         set(value) { field = value.coerceIn(0f, 1f); invalidateSelf() }
@@ -117,19 +117,19 @@ class FlameDrawable(tint: Int = 0xFFE0A050.toInt()) : Drawable(), Animatable {
     }
 
     private fun ensureShaders(w: Float, h: Float) {
-        val key = tint to (w.toInt() * 10_000 + h.toInt())
+        val key = flameColor to (w.toInt() * 10_000 + h.toInt())
         if (shadersFor == key) return
         shadersFor = key
-        val outerTop = withAlpha(mix(tint, Color.rgb(200, 60, 40), 0.35f), 0)
-        val outer = mix(tint, Color.rgb(200, 70, 40), 0.25f)
-        val middle = mix(tint, Color.rgb(255, 196, 90), 0.45f)
-        val core = mix(tint, Color.rgb(255, 245, 220), 0.8f)
+        val outerTop = withAlpha(mix(flameColor, Color.rgb(200, 60, 40), 0.35f), 0)
+        val outer = mix(flameColor, Color.rgb(200, 70, 40), 0.25f)
+        val middle = mix(flameColor, Color.rgb(255, 196, 90), 0.45f)
+        val core = mix(flameColor, Color.rgb(255, 245, 220), 0.8f)
         shaders = listOf(
             LinearGradient(0f, h, 0f, 0f, intArrayOf(outer, outer, outerTop), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP),
             LinearGradient(0f, h, 0f, h * 0.2f, intArrayOf(middle, middle, withAlpha(middle, 40)), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP),
             LinearGradient(0f, h, 0f, h * 0.5f, intArrayOf(core, withAlpha(core, 200)), null, Shader.TileMode.CLAMP),
         )
-        glow = RadialGradient(w / 2, h * 0.72f, w * 0.62f, intArrayOf(withAlpha(tint, 90), withAlpha(tint, 0)), null, Shader.TileMode.CLAMP)
+        glow = RadialGradient(w / 2, h * 0.72f, w * 0.62f, intArrayOf(withAlpha(flameColor, 90), withAlpha(flameColor, 0)), null, Shader.TileMode.CLAMP)
     }
 
     override fun setAlpha(alpha: Int) { alphaValue = alpha; invalidateSelf() }
