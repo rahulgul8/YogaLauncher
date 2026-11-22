@@ -29,6 +29,8 @@ class GuardPrefs(private val context: Context) {
     private fun last(s: GuardSurface) = intPreferencesKey("guard_${s.name}_last")
     private fun blocks(s: GuardSurface) = intPreferencesKey("guard_${s.name}_blocks")
     private fun used(s: GuardSurface) = longPreferencesKey("guard_${s.name}_used")
+    private fun watched(s: GuardSurface) = intPreferencesKey("guard_${s.name}_watched")
+    private fun watchedAt(hour: Int) = intPreferencesKey("guard_watched_hour_$hour")
     private fun read(p: Preferences) = GuardPreferences(p[live] ?: false,
         runCatching { GuardStyle.valueOf(p[style].orEmpty()) }.getOrDefault(GuardStyle.BURNING),
         runCatching { StartCounting.valueOf(p[start].orEmpty()) }.getOrDefault(StartCounting.FROM_FIRST_MINUTE),
@@ -42,7 +44,9 @@ class GuardPrefs(private val context: Context) {
         GuardSurface.entries.associateWith { p[blocks(it)] ?: 0 },
         GuardSurface.entries.associateWith { p[used(it)] ?: 0L },
         GuardSurface.entries.associateWith { p[passes(it)] ?: 0 },
-        GuardSurface.entries.associateWith { p[resisted(it)] ?: 0 })
+        GuardSurface.entries.associateWith { p[resisted(it)] ?: 0 },
+        GuardSurface.entries.associateWith { p[watched(it)] ?: 0 },
+        (0..23).associateWith { p[watchedAt(it)] ?: 0 })
     val daily = context.dataStore.data.map(::readDaily)
     suspend fun update(transform: (GuardPreferences) -> GuardPreferences) {
         context.dataStore.edit { p ->
@@ -78,7 +82,9 @@ class GuardPrefs(private val context: Context) {
         GuardSurface.entries.forEach { s ->
             p[blocks(s)] = value.blocks[s] ?: 0; p[used(s)] = value.usedMillis[s] ?: 0L
             p[passes(s)] = value.passes[s] ?: 0; p[resisted(s)] = value.resisted[s] ?: 0
+            p[watched(s)] = value.watched[s] ?: 0
         }
+        (0..23).forEach { hour -> p[watchedAt(hour)] = value.watchedByHour[hour] ?: 0 }
     }
     suspend fun saveDaily(value: GuardDaily) {
         context.dataStore.edit { p -> writeDaily(p, value, LocalDate.now()) }
@@ -135,8 +141,10 @@ class GuardPrefs(private val context: Context) {
             p.remove(lastPass)
             GuardSurface.entries.forEach {
                 p[blocks(it)] = 0; p[used(it)] = 0L; p[passes(it)] = 0; p[resisted(it)] = 0
+                p[watched(it)] = 0
                 p.remove(passUntil(it)); p.remove(passMinutes(it))
             }
+            (0..23).forEach { p[watchedAt(it)] = 0 }
         }
     }
 }

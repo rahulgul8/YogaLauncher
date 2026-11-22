@@ -68,6 +68,70 @@ object ShortsDetector {
         return visit(root, 0)
     }
 
+    /**
+     * Returns a cheap, non-reversible fingerprint of the first few text nodes under the current pager.
+     * The source text is released with the accessibility tree and is never returned, stored, or logged.
+     */
+    fun fingerprint(packageName: String, root: NodeView, surface: GuardSurface): String {
+        var visited = 0
+        fun collect(container: NodeView): String {
+            val texts = linkedSetOf<String>()
+            var collectedVisited = 0
+            fun visit(node: NodeView, depth: Int, ownsNode: Boolean) {
+                try {
+                    if (collectedVisited >= 200 || depth > 12 || texts.size >= 4) return
+                    collectedVisited++
+                    if (node.className == "android.widget.TextView") {
+                        (node.text ?: node.contentDescription)?.toString()?.trim()
+                            ?.takeIf(String::isNotEmpty)?.let(texts::add)
+                    }
+                    for (index in 0 until node.childCount.coerceAtMost(200)) {
+                        if (collectedVisited >= 200 || texts.size >= 4) break
+                        node.child(index)?.let { visit(it, depth + 1, true) }
+                    }
+                } finally {
+                    if (ownsNode) node.recycle()
+                }
+            }
+            visit(container, 0, false)
+            return texts.takeIf { it.isNotEmpty() }
+                ?.joinToString("\u001f")
+                ?.hashCode()
+                ?.let(Integer::toHexString)
+                .orEmpty()
+        }
+
+        val targetIds = when (surface) {
+            GuardSurface.YOUTUBE -> youtubeIds
+            GuardSurface.INSTAGRAM -> instagramIds
+            GuardSurface.WHATSAPP_STATUS -> whatsappStatusIds
+            GuardSurface.BROWSER_YOUTUBE, GuardSurface.BROWSER_INSTAGRAM -> emptySet()
+        }
+        // Browser accessibility trees and WhatsApp's activity-only fallback do not always expose a pager id.
+        if (surface == GuardSurface.BROWSER_YOUTUBE || surface == GuardSurface.BROWSER_INSTAGRAM ||
+            surface == GuardSurface.WHATSAPP_STATUS) {
+            return try { collect(root) } finally { root.recycle() }
+        }
+        fun find(node: NodeView, depth: Int): String? {
+            try {
+                if (visited >= 400 || depth > 30) return null
+                visited++
+                val id = node.viewId.orEmpty()
+                val localId = id.substringAfterLast('/')
+                if (localId in targetIds && (id == localId || id.startsWith("$packageName:id/"))) return collect(node)
+                for (index in 0 until node.childCount.coerceAtMost(400)) {
+                    if (visited >= 400) break
+                    val child = node.child(index) ?: continue
+                    find(child, depth + 1)?.let { return it }
+                }
+                return null
+            } finally {
+                node.recycle()
+            }
+        }
+        return find(root, 0).orEmpty()
+    }
+
     private fun browserSurface(raw: String): GuardSurface? {
         val value = raw.trim()
         val uri = runCatching { URI(if ("://" in value) value else "https://$value") }.getOrNull() ?: return null

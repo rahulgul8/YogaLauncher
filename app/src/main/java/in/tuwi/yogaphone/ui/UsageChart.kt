@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import `in`.tuwi.yogaphone.ui.theme.ScreenMargin
 import `in`.tuwi.yogaphone.usage.UsageDetails
@@ -37,6 +38,7 @@ fun UsageBarChart(
     description: String,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    height: Dp = 156.dp,
 ) {
     val colours = MaterialTheme.colorScheme
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = colours.onSurfaceVariant)
@@ -46,7 +48,7 @@ fun UsageBarChart(
     val count = values.size.coerceAtLeast(1)
     val select by rememberUpdatedState(onSelect)
     Canvas(
-        modifier.fillMaxWidth().padding(horizontal = ScreenMargin).height(156.dp)
+        modifier.fillMaxWidth().padding(horizontal = ScreenMargin).height(height)
             .semantics { contentDescription = description }
             .pointerInput(count) {
                 detectTapGestures { offset ->

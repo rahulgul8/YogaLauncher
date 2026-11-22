@@ -50,12 +50,15 @@ class GuardPassTest {
     }
     @Test fun staleGateSavePreservesTransactionalChoices() {
         val stored = GuardDaily(date, passes = mapOf(youtube to 2), resisted = mapOf(youtube to 3))
-        val gate = GuardDaily(date, blocks = mapOf(youtube to 4), usedMillis = mapOf(youtube to 20L))
+        val gate = GuardDaily(date, blocks = mapOf(youtube to 4), usedMillis = mapOf(youtube to 20L),
+            watched = mapOf(youtube to 5), watchedByHour = mapOf(10 to 5))
         val merged = mergeGuardDaily(stored, gate)
         assertEquals(stored.passes, merged.passes)
         assertEquals(stored.resisted, merged.resisted)
         assertEquals(gate.blocks, merged.blocks)
         assertEquals(gate.usedMillis, merged.usedMillis)
+        assertEquals(gate.watched, merged.watched)
+        assertEquals(gate.watchedByHour, merged.watchedByHour)
     }
     @Test fun rolloverClearsChoicesAndLateYesterdaySaveCannotOverwriteToday() {
         val old = GuardDaily("2026-11-10", passes = mapOf(youtube to 2), resisted = mapOf(youtube to 3))

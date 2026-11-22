@@ -4,6 +4,7 @@ import `in`.tuwi.yogaphone.pro.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -17,6 +18,8 @@ import androidx.compose.ui.unit.dp
 import `in`.tuwi.yogaphone.data.AppModel
 import `in`.tuwi.yogaphone.data.db.UsageAggregateEntity
 import `in`.tuwi.yogaphone.insights.GoalDone
+import `in`.tuwi.yogaphone.guard.GuardDaily
+import `in`.tuwi.yogaphone.guard.GuardSurface
 import `in`.tuwi.yogaphone.ui.theme.*
 import `in`.tuwi.yogaphone.usage.*
 import java.time.LocalDate
@@ -31,6 +34,7 @@ private fun minutesLabel(minutes: Long): String = if (minutes >= 60) "${minutes 
 fun UsageDashboardScreen(state: UsageUiState, viewModel: UsageViewModel, onBack: () -> Unit, onSettings: () -> Unit,
     openDetails: Boolean = false, categoryNames: Map<String, String> = emptyMap(), blockedToday: Int = 0,
     resistedToday: Int = 0, startWeekly: Boolean = false,
+    shortsDaily: GuardDaily = GuardDaily(), scrollToShorts: Boolean = false,
     onWeeklyReviewLeave: (daysWithin: Int, knownDays: Int, minutes: Long) -> Unit = { _, _, _ -> }) {
     val s = state.snapshot
     val today = s.date
@@ -78,8 +82,16 @@ fun UsageDashboardScreen(state: UsageUiState, viewModel: UsageViewModel, onBack:
     DisposableEffect(Unit) { onDispose { if (weeklyOpened) weeklyFacts.let { weeklyExit(it.first, it.second, it.third) } } }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val numbers = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "lnum, tnum")
+    val listState = rememberLazyListState()
+    val shorts = shortsDaily.takeIf { it.date == today.toString() } ?: GuardDaily(date = today.toString())
+    val shortsTotal = shorts.watched.values.sum()
+    val resistedShorts = shorts.resisted.values.sum() + shorts.blocks.values.sum()
+    val shortsSectionIndex = 6 + if (s.access) 1 else 0
+    LaunchedEffect(scrollToShorts, s.access) {
+        if (scrollToShorts) listState.scrollToItem(shortsSectionIndex)
+    }
 
-    YogaScreen("Usage", onBack) {
+    YogaScreen("Usage", onBack, state = listState) {
         item(key = "feature-introduction") { UsageIntroduction() }
         item(key = "range") {
             YogaChipRow {
@@ -155,6 +167,32 @@ fun UsageDashboardScreen(state: UsageUiState, viewModel: UsageViewModel, onBack:
             }
         }
         item(key = "rules") { YogaTextButton("Edit usage rules", onSettings, Modifier.padding(horizontal = TextButtonInset)) }
+        if (focusDay == today) {
+            item(key = "shorts-title") { YogaSection("Shorts today") }
+            item(key = "shorts-total") {
+                Column(Modifier.fillMaxWidth().padding(horizontal = ScreenMargin, vertical = 8.dp)) {
+                    Text("$shortsTotal", style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "lnum, tnum"),
+                        color = MaterialTheme.colorScheme.onBackground)
+                    Text("Shorts, Reels and Status videos watched today", style = MaterialTheme.typography.bodyLarge, color = muted)
+                }
+            }
+            val shortRows = listOf(
+                "YouTube" to (shorts.watched[GuardSurface.YOUTUBE] ?: 0),
+                "Instagram" to (shorts.watched[GuardSurface.INSTAGRAM] ?: 0),
+                "WhatsApp Status" to (shorts.watched[GuardSurface.WHATSAPP_STATUS] ?: 0),
+                "Browser" to ((shorts.watched[GuardSurface.BROWSER_YOUTUBE] ?: 0) +
+                    (shorts.watched[GuardSurface.BROWSER_INSTAGRAM] ?: 0)),
+            )
+            items(shortRows, key = { "shorts:${it.first}" }) { (name, count) ->
+                YogaRow(name, trailing = { Text(count.toString(), style = numbers, color = muted) })
+            }
+            item(key = "shorts-hours") {
+                val hours = List(24) { (shorts.watchedByHour[it] ?: 0).toLong() }
+                UsageBarChart(hours, List(24) { if (it % 6 == 0) "%02d".format(it) else "" }, null, null,
+                    "Short videos watched each hour today", {}, Modifier.padding(top = 8.dp), height = 112.dp)
+            }
+            item(key = "shorts-resisted") { YogaNote("Resisted $resistedShorts times today") }
+        }
         if (focusDay == today) {
             item(key = "urgent") { YogaNote("Urgent opens today: ${state.urgentAccess.usedOn(today.toString())} of ${UrgentAccessPolicy.MAX_PER_DAY}") }
             if (access.allows(ProFeature.LEARNING_VIDEOS)) item(key = "learning") {
