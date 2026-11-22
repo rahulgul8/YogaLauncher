@@ -9,7 +9,6 @@ import android.provider.Telephony
 import android.telecom.TelecomManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,27 +25,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.drawable.toBitmap
 import `in`.tuwi.yogaphone.data.AppModel
 import `in`.tuwi.yogaphone.data.DOCK_DEFAULT
 import `in`.tuwi.yogaphone.data.DOCK_EMPTY
 import `in`.tuwi.yogaphone.ui.theme.YogaIcons
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /** The phone's own app for each dock position, used while a slot is left on its default. */
 enum class DockRole(val label: String, val icon: ImageVector) {
@@ -164,19 +153,4 @@ private fun DockButton(slot: DockSlot, onClick: (DockSlot) -> Unit, onLongClick:
             else -> AppGlyph(slot.app!!, Modifier.size(28.dp))
         }
     }
-}
-
-private val Monochrome = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
-
-/** An app's own icon, desaturated. */
-@Composable
-fun AppGlyph(app: AppModel, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val bitmap by produceState<ImageBitmap?>(null, app.appPackage) {
-        value = withContext(Dispatchers.IO) {
-            runCatching { context.packageManager.getApplicationIcon(app.appPackage).toBitmap(96, 96).asImageBitmap() }.getOrNull()
-        }
-    }
-    bitmap?.let { Image(it, contentDescription = app.displayLabel, colorFilter = Monochrome, modifier = modifier.alpha(0.85f)) }
-        ?: Icon(YogaIcons.App, contentDescription = app.displayLabel, tint = MaterialTheme.colorScheme.onBackground, modifier = modifier)
 }

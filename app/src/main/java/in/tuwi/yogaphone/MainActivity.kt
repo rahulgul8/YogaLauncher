@@ -630,6 +630,7 @@ private fun LauncherNavigation(
             else uiState
             HomeScreen(
                 uiState = homeState,
+                showIcons = uiState.preferences.showAppIcons,
                 onAppClick = { requestLaunch(it) },
                 onAppLongClick = { favoriteMenuApp = it },
                 onDrawerDrag = drawer::dragBy,
@@ -781,6 +782,7 @@ private fun LauncherNavigation(
                 onHomeAppCount = viewModel::setHomeAppCount,
                 onAlignment = viewModel::setHomeTextAlignment,
                 onAutoOpenSingleMatch = viewModel::setAutoOpenSingleMatch,
+                onShowAppIcons = viewModel::setShowAppIcons,
                 usageState = usageState,
                 onHomeStyle = { style -> usageViewModel.preferences { it.copy(homeStyle = style) } },
             )
@@ -900,6 +902,7 @@ private fun LauncherNavigation(
                 ?: pickingDockSlot?.let { "Choose an app for the dock" }
                 ?: "Choose apps for home".takeIf { homePicking },
             autoOpenSingleMatch = uiState.preferences.autoOpenSingleMatch,
+            showIcons = uiState.preferences.showAppIcons,
             isSelected = if (homePicking) viewModel::isOnHome else null,
             onAppClick = { selected, query ->
                 val replaced = replacingApp
