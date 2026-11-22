@@ -254,6 +254,7 @@ private fun ColumnScope.HelloStep(onBegin: () -> Unit) {
 private val TIME_FOR_CHOICES = listOf("Read", "Family", "Sleep", "Learn", "Move", "Create", "Rest")
 
 /** 2 · What for: turns the reason someone came into a goal everything else points back to. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun ColumnScope.WhatForStep(goals: MutableList<String>, onChanged: () -> Unit) {
     var custom by rememberSaveable { mutableStateOf("") }
