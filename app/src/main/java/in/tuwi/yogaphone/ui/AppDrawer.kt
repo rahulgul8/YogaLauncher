@@ -55,6 +55,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -156,6 +157,7 @@ fun AppDrawerLayer(
     /** Shown instead of "Search apps" while choosing an app for some purpose. */
     pickingTitle: String? = null,
     autoOpenSingleMatch: Boolean = true,
+    showIcons: Boolean = true,
     /** When present, the drawer stays open and marks apps selected by the caller. */
     isSelected: ((AppModel) -> Boolean)? = null,
     isPaused: (AppModel) -> Boolean = { false },
@@ -322,6 +324,7 @@ fun AppDrawerLayer(
                             DrawerRow.Kind.MAIN -> DrawerAppRow(
                                 app = row.app,
                                 fontSize = fontSize,
+                                showIcons = showIcons,
                                 highlighted = rowQuery.isNotBlank() && matches.firstOrNull() == row.app,
                                 deemphasized = isPaused(row.app) || row.app.workPaused,
                                 selected = isSelected?.invoke(row.app) == true,
@@ -329,10 +332,11 @@ fun AppDrawerLayer(
                                 // Home, hide and category actions are per package, so they would change the personal app.
                                 onLongClick = { if (pickingTitle == null && !row.app.isWork) onAppLongClick(row.app) },
                             )
-                            DrawerRow.Kind.WORK -> DrawerAppRow(app = row.app, fontSize = fontSize, highlighted = false,
-                                deemphasized = row.app.workPaused, onClick = { onAppClick(row.app, rowQuery) }, onLongClick = {})
-                            DrawerRow.Kind.PAUSED -> DrawerAppRow(app = row.app, fontSize = fontSize, highlighted = false,
-                                deemphasized = true, selected = isSelected?.invoke(row.app) == true,
+                            DrawerRow.Kind.WORK -> DrawerAppRow(app = row.app, fontSize = fontSize, showIcons = showIcons,
+                                highlighted = false, deemphasized = row.app.workPaused,
+                                onClick = { onAppClick(row.app, rowQuery) }, onLongClick = {})
+                            DrawerRow.Kind.PAUSED -> DrawerAppRow(app = row.app, fontSize = fontSize, showIcons = showIcons,
+                                highlighted = false, deemphasized = true, selected = isSelected?.invoke(row.app) == true,
                                 onClick = { onAppClick(row.app, rowQuery) }, onLongClick = { onAppLongClick(row.app) })
                         }
                         is DrawerRow.AllApps -> QuietAction("All apps · ${row.count} more") { showOthers = true }
@@ -374,6 +378,7 @@ private fun QuietAction(label: String, onClick: () -> Unit) {
 private fun DrawerAppRow(
     app: AppModel,
     fontSize: Int,
+    showIcons: Boolean,
     highlighted: Boolean,
     deemphasized: Boolean = false,
     selected: Boolean = false,
@@ -388,6 +393,10 @@ private fun DrawerAppRow(
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
+        if (showIcons) {
+            AppGlyph(app, Modifier.size(24.dp).alpha(if (deemphasized) 0.4f else 1f))
+            Spacer(Modifier.width(16.dp))
+        }
         Text(
             app.displayLabel,
             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Normal, letterSpacing = (-0.01).em),

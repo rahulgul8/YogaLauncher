@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
@@ -66,6 +67,7 @@ import java.util.Locale
 @Composable
 fun HomeScreen(
     uiState: MainUiState,
+    showIcons: Boolean = true,
     onAppClick: (AppModel) -> Unit,
     onAppLongClick: (AppModel) -> Unit,
     /** Finger movement in pixels while the app drawer is being pulled up (negative is up). */
@@ -219,6 +221,7 @@ fun HomeScreen(
                             FavoriteAppRow(
                                 app = app,
                                 fontSize = homeFontSize(preferences.fontSize),
+                                showIcons = showIcons,
                                 textAlign = when (preferences.homeTextAlignment) {
                                     HomeTextAlignment.LEFT -> TextAlign.Start
                                     HomeTextAlignment.CENTER -> TextAlign.Center
@@ -299,20 +302,53 @@ private fun CalmHint(text: String) {
 private fun FavoriteAppRow(
     app: AppModel,
     fontSize: Int,
+    showIcons: Boolean,
     textAlign: TextAlign,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
-    Text(
-        text = app.displayLabel,
-        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Normal, letterSpacing = (-0.01).em),
-        fontSize = fontSize.sp,
-        textAlign = textAlign,
-        color = MaterialTheme.colorScheme.onBackground,
+    if (!showIcons) {
+        Text(
+            text = app.displayLabel,
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Normal, letterSpacing = (-0.01).em),
+            fontSize = fontSize.sp,
+            textAlign = textAlign,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .padding(vertical = 9.dp),
+        )
+        return
+    }
+
+    Row(
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(vertical = 9.dp),
-    )
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = when (textAlign) {
+            TextAlign.Center -> Arrangement.Center
+            TextAlign.End -> Arrangement.End
+            else -> Arrangement.Start
+        },
+    ) {
+        if (textAlign != TextAlign.End) {
+            AppGlyph(app, Modifier.size(24.dp))
+            Spacer(Modifier.width(16.dp))
+        }
+        Text(
+            text = app.displayLabel,
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Normal, letterSpacing = (-0.01).em),
+            fontSize = fontSize.sp,
+            textAlign = textAlign,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = if (textAlign == TextAlign.Start) Modifier.weight(1f) else Modifier,
+        )
+        if (textAlign == TextAlign.End) {
+            Spacer(Modifier.width(16.dp))
+            AppGlyph(app, Modifier.size(24.dp))
+        }
+    }
 }
 
 fun homeFontSize(option: FontSizeOption): Int = when (option) {

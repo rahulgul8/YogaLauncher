@@ -52,6 +52,7 @@ fun AppearanceSettingsScreen(
     onHomeAppCount: (Int) -> Unit,
     onAlignment: (HomeTextAlignment) -> Unit,
     onAutoOpenSingleMatch: (Boolean) -> Unit,
+    onShowAppIcons: (Boolean) -> Unit,
     usageState: UsageUiState,
     onHomeStyle: (HomeDisplayStyle) -> Unit,
 ) {
@@ -85,6 +86,10 @@ fun AppearanceSettingsScreen(
         item { YogaSection("Home") }
         item { YogaSwitchRow("Show the clock", preferences.showClock, onShowClock) }
         item { YogaSwitchRow("Show the date", preferences.showDate, onShowDate) }
+        item {
+            YogaSwitchRow("App icons", preferences.showAppIcons, onShowAppIcons,
+                summary = "Small monochrome icons beside app names")
+        }
         item { YogaSection("Usage on home") }
         item {
             HomeDisplayPicker(
