@@ -295,59 +295,56 @@ fun AppDrawerLayer(
                     }
                 }
             }
+            // Built here, from one snapshot. The LazyColumn content can be re-run by a forced measure (scrollToItem
+            // on close) before recomposition, and reading `query` inside it then mixed the new query with the old
+            // matches: a work app from the search landed in the list and in the Work section, with the same key.
+            val rows = drawerRows(
+                query = query,
+                matches = matches,
+                picking = pickingTitle != null,
+                isPaused = isPaused,
+                groupOf = groupOf,
+                work = work,
+                otherCount = otherApps.size,
+                showOthers = showOthers,
+                showPaused = showPaused,
+            )
+            val rowQuery = query
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize().padding(top = 8.dp),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
             ) {
-                // While focus is on, paused apps sit in a collapsed section unless the user searches for them.
-                val grouped = query.isBlank() && pickingTitle == null
-                val visible = if (grouped) matches.filterNot(isPaused) else matches
-                val paused = if (grouped) matches.filter(isPaused) else emptyList()
-                val sections = if (grouped && groupOf != null) visible.groupBy(groupOf).toSortedMap().toList()
-                else listOf("" to visible)
-                sections.forEach { (title, sectionApps) ->
-                    if (title.isNotEmpty()) item(key = "section:$title") { SectionLabel(title) }
-                    items(sectionApps.distinctBy(::drawerKey), key = ::drawerKey) { app ->
-                        DrawerAppRow(
-                            app = app,
-                            fontSize = fontSize,
-                            highlighted = query.isNotBlank() && matches.firstOrNull() == app,
-                            deemphasized = isPaused(app) || app.workPaused,
-                            selected = isSelected?.invoke(app) == true,
-                            onClick = { onAppClick(app, query) },
-                            // Home, hide and category actions are per package, so they would change the personal app.
-                            onLongClick = { if (pickingTitle == null && !app.isWork) onAppLongClick(app) },
+                items(rows, key = DrawerRow::key) { row ->
+                    when (row) {
+                        is DrawerRow.Section -> SectionLabel(row.title)
+                        is DrawerRow.App -> when (row.kind) {
+                            DrawerRow.Kind.MAIN -> DrawerAppRow(
+                                app = row.app,
+                                fontSize = fontSize,
+                                highlighted = rowQuery.isNotBlank() && matches.firstOrNull() == row.app,
+                                deemphasized = isPaused(row.app) || row.app.workPaused,
+                                selected = isSelected?.invoke(row.app) == true,
+                                onClick = { onAppClick(row.app, rowQuery) },
+                                // Home, hide and category actions are per package, so they would change the personal app.
+                                onLongClick = { if (pickingTitle == null && !row.app.isWork) onAppLongClick(row.app) },
+                            )
+                            DrawerRow.Kind.WORK -> DrawerAppRow(app = row.app, fontSize = fontSize, highlighted = false,
+                                deemphasized = row.app.workPaused, onClick = { onAppClick(row.app, rowQuery) }, onLongClick = {})
+                            DrawerRow.Kind.PAUSED -> DrawerAppRow(app = row.app, fontSize = fontSize, highlighted = false,
+                                deemphasized = true, selected = isSelected?.invoke(row.app) == true,
+                                onClick = { onAppClick(row.app, rowQuery) }, onLongClick = { onAppLongClick(row.app) })
+                        }
+                        is DrawerRow.AllApps -> QuietAction("All apps · ${row.count} more") { showOthers = true }
+                        is DrawerRow.PausedHeader -> QuietAction(
+                            (if (row.open) "Hide" else "Show") + " ${row.count} paused during focus") { showPaused = !showPaused }
+                        is DrawerRow.Empty -> Text(
+                            "No app called “${row.query}”",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 32.dp),
                         )
                     }
-                }
-                if (query.isBlank() && work.isNotEmpty()) {
-                    item(key = "section:work") { SectionLabel(if (work.all { it.workPaused }) "Work · paused" else "Work") }
-                    items(work.distinctBy(::drawerKey), key = ::drawerKey) { app ->
-                        DrawerAppRow(app = app, fontSize = fontSize, highlighted = false, deemphasized = app.workPaused,
-                            onClick = { onAppClick(app, query) }, onLongClick = {})
-                    }
-                }
-                if (query.isBlank() && otherApps.isNotEmpty() && !showOthers) item(key = "all-apps") {
-                    QuietAction("All apps · ${otherApps.size} more") { showOthers = true }
-                }
-                if (paused.isNotEmpty()) {
-                    item(key = "paused-header") {
-                        QuietAction((if (showPaused) "Hide" else "Show") + " ${paused.size} paused during focus") { showPaused = !showPaused }
-                    }
-                    if (showPaused) items(paused.distinctBy(::drawerKey), key = { "paused:" + drawerKey(it) }) { app ->
-                        DrawerAppRow(app = app, fontSize = fontSize, highlighted = false, deemphasized = true,
-                            selected = isSelected?.invoke(app) == true,
-                            onClick = { onAppClick(app, query) }, onLongClick = { onAppLongClick(app) })
-                    }
-                }
-                if (matches.isEmpty()) item {
-                    Text(
-                        "No app called “$query”",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 32.dp),
-                    )
                 }
             }
         }
@@ -416,6 +413,61 @@ private fun DrawerAppRow(
  */
 internal fun drawerKey(app: AppModel): String =
     (if (app.isWork) "work:" else "") + "${app.user.hashCode()}:${app.appPackage}:${app.activityClassName}"
+
+/** One row of the drawer list. Keys are unique across the whole list, which LazyColumn requires. */
+internal sealed class DrawerRow(val key: String) {
+    enum class Kind { MAIN, WORK, PAUSED }
+    class Section(val title: String, key: String = "section:$title") : DrawerRow(key)
+    class App(val app: AppModel, val kind: Kind) : DrawerRow(drawerKey(app))
+    class AllApps(val count: Int) : DrawerRow("all-apps")
+    class PausedHeader(val count: Int, val open: Boolean) : DrawerRow("paused-header")
+    class Empty(val query: String) : DrawerRow("empty")
+}
+
+/**
+ * The drawer's rows, in order. An app shows at most once: the first place it lands wins (its category, then Work,
+ * then paused). While focus is on, paused apps sit in a collapsed section unless the user searches for them.
+ */
+internal fun drawerRows(
+    query: String,
+    matches: List<AppModel>,
+    picking: Boolean,
+    isPaused: (AppModel) -> Boolean,
+    groupOf: ((AppModel) -> String)?,
+    work: List<AppModel>,
+    otherCount: Int,
+    showOthers: Boolean,
+    showPaused: Boolean,
+): List<DrawerRow> {
+    val rows = mutableListOf<DrawerRow>()
+    val seen = HashSet<String>()
+    fun add(row: DrawerRow) { if (seen.add(row.key)) rows += row }
+    fun addApps(apps: List<AppModel>, kind: DrawerRow.Kind) = apps.forEach { add(DrawerRow.App(it, kind)) }
+
+    val grouped = query.isBlank() && !picking
+    val visible = if (grouped) matches.filterNot(isPaused) else matches
+    val paused = if (grouped) matches.filter(isPaused) else emptyList()
+    val sections = if (grouped && groupOf != null) visible.groupBy(groupOf).toSortedMap().toList() else listOf("" to visible)
+    sections.forEach { (title, apps) ->
+        if (title.isNotEmpty()) add(DrawerRow.Section(title))
+        addApps(apps, DrawerRow.Kind.MAIN)
+    }
+    if (query.isBlank() && work.isNotEmpty()) {
+        val workRows = work.filter { drawerKey(it) !in seen }
+        if (workRows.isNotEmpty()) {
+            // Its own key: a category called "Work" would otherwise share it.
+            add(DrawerRow.Section(if (work.all { it.workPaused }) "Work · paused" else "Work", key = "work-section"))
+            addApps(workRows, DrawerRow.Kind.WORK)
+        }
+    }
+    if (query.isBlank() && otherCount > 0 && !showOthers) add(DrawerRow.AllApps(otherCount))
+    if (paused.isNotEmpty()) {
+        add(DrawerRow.PausedHeader(paused.size, showPaused))
+        if (showPaused) addApps(paused, DrawerRow.Kind.PAUSED)
+    }
+    if (matches.isEmpty()) add(DrawerRow.Empty(query))
+    return rows
+}
 
 internal fun shouldAutoOpen(
     previousQuery: String,
