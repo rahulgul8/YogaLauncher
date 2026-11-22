@@ -150,6 +150,23 @@ Details: [docs/plans/bugs-and-features-2026-11.md](docs/plans/bugs-and-features-
 - [~] **L-F3** merged in 929cf88 (opencode, reviewed); phone check left: shows 04:00–14:00, tap opens yesterday, Not now hides it for the day. Yesterday's achievements as a note on home the next morning, like the update message; tap for details. Progress bar unchanged.
 - [~] **L-F4** merged (Claude; 48812e0): day stepper, hourly and 7-day charts, Goals done, unlocks; Week display opens the week. Phone check left. Usage details view on tapping a usage indicator: completed goals and their time, Digital Wellbeing as reference.
 
+## N. Founder priorities, 22 Nov 2026: build first, then release to internal testing
+
+These come before section M. Once all of N is merged and checked, release to internal testing.
+
+- [ ] **N1 Monochrome icons** (C2). Every app gets a monochrome icon on home (dock and list) and in the drawer. Use the app's adaptive `monochrome` layer (Android 13+) when it has one; otherwise draw the icon in greyscale and tint it with the look's text colour. Add a setting: Appearance → Icons: Monochrome (default) · Off. Cache the bitmaps per package and profile.
+- [ ] **N2 Planned breaks** (C3). A break is planned ahead, never on impulse: for example "Movie night, Sat 8–11 pm".
+  - It starts at least 2 h after it's created and lasts at most 4 h. Up to 2 a week (free), more with Pro.
+  - During a break, limits and the pause are relaxed for the apps you choose (all distracting apps by default). Shorts and Reels stay blocked unless you include them.
+  - You can end a break early at any time. Making it longer while it runs costs resistance, like loosening a rule.
+  - Home shows "Break · Movie night · until 11 pm".
+  - Suggest a break where it's needed: the Time's-up screen, the block card, the pause after the third resist of the day, and on Friday evening when weekend usage is usually high. The suggestion prefills the next Saturday evening.
+- [ ] **N3 Onboarding v4** (plan: docs/plans/onboarding-v4.md). Engaging and interactive; plan first, build after the founder's OK.
+- [ ] **N4 Greyscale through Android Modes** (C3). On Android 15+, a Yoga mode (`AutomaticZenRule` with `ZenDeviceEffects.setShouldDisplayGrayscale`) turns the whole phone grey without a computer. It needs Do Not Disturb access, which the user grants in Settings, and silences nothing. Android 14 and older keep the adb permission or launcher-only grey. Status: docs/plans/greyscale-modes.md.
+- [ ] **N5 Animated flame** (C3). Replace the 🔥 emoji in the value-of-time pill with a stylised, drawn flame: three layered shapes, a slow flicker, and colours from the active look. It grows with the amount, and Reduce motion makes it still.
+- [ ] **N6 Shorts count across apps** (C3). One count of short videos watched today across YouTube Shorts, Instagram Reels and WhatsApp Status, continuing from app to app. A new video is counted on each swipe to the next one. Show it in the pill ("14 Shorts today"); tapping it shows a breakdown by app and hour. It counts only what plays (passes, allowances, breaks); blocked opens stay in "Resisted". Update the Accessibility disclosure and the Play declaration.
+- [ ] **N7 Usage screen redesign** (mock-ups first; the founder picks a direction, then build).
+
 ## M. Emotional gaps: complete before launch (22 Nov 2026)
 
 Why: [docs/research/emotional-gap-analysis.md](docs/research/emotional-gap-analysis.md). Yoga is strong at the craving moment and weak before and after it. Grades (C1–C4) set who builds each item; see the global delegation rules.
