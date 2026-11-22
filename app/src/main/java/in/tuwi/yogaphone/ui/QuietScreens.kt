@@ -26,7 +26,7 @@ import java.text.DateFormat
 import java.util.Date
 
 @Composable
-private fun rememberOnResume(read: () -> Boolean): Boolean {
+internal fun rememberOnResume(read: () -> Boolean): Boolean {
     var value by remember { mutableStateOf(read()) }
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner) {

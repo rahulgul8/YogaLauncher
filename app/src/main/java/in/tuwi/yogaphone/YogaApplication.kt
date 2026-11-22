@@ -30,6 +30,7 @@ class YogaApplication : Application() {
     val database by lazy { YogaDatabase.create(this) }
     val appRepository by lazy { AppRepository(this, database, prefs) }
     val focusPrefs by lazy { FocusPrefs(this) }
+    val timeFor by lazy { `in`.tuwi.yogaphone.insights.TimeFor(this) }
     val focusRepository by lazy { FocusRepository(this, database, focusPrefs) }
     val insightsRepository by lazy { `in`.tuwi.yogaphone.insights.InsightsRepository(this, database) }
     val backupManager by lazy { `in`.tuwi.yogaphone.privacy.BackupManager(this, database) }

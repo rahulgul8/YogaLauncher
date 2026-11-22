@@ -2,55 +2,60 @@ package `in`.tuwi.yogaphone.ui
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OnboardingStepsTest {
-    private val full = listOf(Step.WELCOME, Step.HOME, Step.APPS, Step.USAGE, Step.WEEK,
-        Step.BLOCKS, Step.ALLOWANCE, Step.VALUE, Step.DISPLAY, Step.NUDGES, Step.LOOK, Step.DONE)
+    private val full = listOf(Step.HELLO, Step.WHAT_FOR, Step.MIRROR, Step.PACE, Step.FEEL, Step.YOURS, Step.SWITCH_ON, Step.PROMISE)
 
-    @Test fun newUserWithAccess() {
-        assertEquals(full, onboardingSteps(0, true, true, true, true, false))
+    @Test fun newUserGetsNineScreensLessBreaksUntilTheyExist() {
+        assertEquals(full, onboardingSteps(0, replay = false))
     }
-    @Test fun newUserWithoutAccess() {
-        assertEquals(full - Step.WEEK, onboardingSteps(0, false, true, true, false, false))
+    @Test fun breaksStepAppearsWhenAvailable() {
+        val steps = onboardingSteps(0, replay = false, breaksAvailable = true)
+        assertEquals(Step.BREAKS, steps[steps.indexOf(Step.FEEL) + 1])
     }
-    @Test fun guardUnavailable() {
-        assertEquals(full - Step.BLOCKS, onboardingSteps(0, true, false, true, true, false))
+    @Test fun customiseAddsTheDetailedStepsAfterPace() {
+        val steps = onboardingSteps(0, replay = false, customise = true)
+        assertEquals(listOf(Step.PACE, Step.ALLOWANCE, Step.NUDGES, Step.FEEL), steps.subList(3, 7))
     }
-    @Test fun neitherAppInstalled() {
-        assertFalse(Step.BLOCKS in onboardingSteps(0, true, true, false, false, false))
-    }
-    @Test fun instagramAloneOffersBlocks() {
-        assertEquals(full, onboardingSteps(0, true, true, false, true, false))
-    }
-    @Test fun versionTwoOnlyNewSteps() {
-        assertEquals(listOf(Step.WEEK, Step.BLOCKS, Step.DISPLAY, Step.DONE), onboardingSteps(2, true, true, true, true, false))
-        assertEquals(listOf(Step.WEEK, Step.DISPLAY, Step.DONE), onboardingSteps(2, true, false, true, true, false))
-        assertEquals(listOf(Step.BLOCKS, Step.DISPLAY, Step.DONE), onboardingSteps(2, false, true, false, true, false))
-    }
-    @Test fun versionTwoAlwaysGetsTheDisplayChoice() {
-        assertEquals(listOf(Step.DISPLAY, Step.DONE), onboardingSteps(2, false, false, true, true, false))
+    @Test fun earlierWalkthroughsGetOnlyWhatsNew() {
+        assertEquals(listOf(Step.WHAT_FOR, Step.PROMISE), onboardingSteps(3, replay = false))
+        assertEquals(listOf(Step.WHAT_FOR, Step.YOURS, Step.PROMISE), onboardingSteps(2, replay = false))
     }
     @Test fun replayRestoresFullWalkthrough() {
-        assertEquals(full, onboardingSteps(2, true, true, true, true, true))
-        assertEquals(full - Step.WEEK - Step.BLOCKS, onboardingSteps(2, false, false, false, false, true))
+        assertEquals(full, onboardingSteps(3, replay = true))
     }
     @Test fun allowanceRoundsDownToQuarterHour() {
         assertEquals(90, onboardingAllowancePrefill(120.0, 3))
         assertEquals(105, onboardingAllowancePrefill(140.0, 7))
-        assertEquals(120, onboardingAllowancePrefill(150.0, 3))
     }
-    @Test fun allowanceClampsBothEnds() {
+    @Test fun allowanceClampsAndNeedsThreeDays() {
         assertEquals(30, onboardingAllowancePrefill(10.0, 3))
         assertEquals(240, onboardingAllowancePrefill(1000.0, 7))
-    }
-    @Test fun insufficientDaysKeepsDefault() {
-        assertEquals(90, onboardingAllowancePrefill(300.0, 0))
         assertEquals(90, onboardingAllowancePrefill(300.0, 2))
     }
-    @Test fun whatsappAloneOffersBlocksWhenGuardAvailable() {
-        assertEquals(full, onboardingSteps(0, true, true, false, false, false, whatsapp = true))
-        assertFalse(Step.BLOCKS in onboardingSteps(0, true, false, false, false, false, whatsapp = true))
+    @Test fun pacesTightenInOrder() {
+        val gentle = pacePlan(Pace.GENTLE, 200.0, 7)
+        val balanced = pacePlan(Pace.BALANCED, 200.0, 7)
+        val strong = pacePlan(Pace.STRONG, 200.0, 7)
+        assertNull(gentle.allowanceMinutes)
+        assertFalse(gentle.blockShorts)
+        assertEquals(150, balanced.allowanceMinutes)
+        assertEquals(120, strong.allowanceMinutes)
+        assertTrue(strong.greyOverLimit && !balanced.greyOverLimit)
     }
-
+    @Test fun strongWithoutHistoryStartsAtAnHour() {
+        assertEquals(60, pacePlan(Pace.STRONG, 0.0, 0).allowanceMinutes)
+    }
+    @Test fun yearView() {
+        assertEquals(38, daysPerYear(150.0))
+        assertEquals(0, daysPerYear(Double.NaN))
+    }
+    @Test fun minutesBackRoundsToFive() {
+        assertEquals(45, minutesBack(197.0, 150))
+        assertNull(minutesBack(152.0, 150))
+        assertNull(minutesBack(200.0, null))
+    }
 }
