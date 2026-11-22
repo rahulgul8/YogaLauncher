@@ -150,6 +150,39 @@ Details: [docs/plans/bugs-and-features-2026-11.md](docs/plans/bugs-and-features-
 - [~] **L-F3** merged in 929cf88 (opencode, reviewed); phone check left: shows 04:00–14:00, tap opens yesterday, Not now hides it for the day. Yesterday's achievements as a note on home the next morning, like the update message; tap for details. Progress bar unchanged.
 - [~] **L-F4** merged (Claude; 48812e0): day stepper, hourly and 7-day charts, Goals done, unlocks; Week display opens the week. Phone check left. Usage details view on tapping a usage indicator: completed goals and their time, Digital Wellbeing as reference.
 
+## M. Emotional gaps: complete before launch (22 Nov 2026)
+
+Why: [docs/research/emotional-gap-analysis.md](docs/research/emotional-gap-analysis.md). Yoga is strong at the craving moment and weak before and after it. Grades (C1–C4) set who builds each item; see the global delegation rules.
+
+**Ship gates (already tracked above; they come first):** update the Accessibility declaration and video, redeploy the privacy policy, check 1.5–1.7 on a phone, the name check, and D2.
+
+### M-1: ship with 1.8 (small, uses data Yoga already has)
+
+- [ ] **M1 Echo the intention** (C2). When a pass or timebox has a purpose, the time-up notification and the guard card say "Your 10 min for *reply to Priya* are up · Done". Done goes home. No purpose: today's text stays.
+- [ ] **M2 Fresh start after a bad day** (C2). The morning note also shows after a heavy day, with one kind line and no numbers in red: "Yesterday ran long. Today starts fresh · 2 h allowance". Never shame words ("failed", "wasted"). The tone rule goes into docs/design/brand.md.
+- [ ] **M3 A forgiving streak** (C2). Count "days within allowance, 5 of 7" in place of consecutive days; one missed day a week doesn't break it. Show it on the morning note and on Usage. `InsightEngine` streak.
+- [ ] **M4 Time taken back** (C3). Keep the onboarding 7-day average as the baseline. Usage and the morning note show the running total, "14 h back since you started (₹X)", using value of time when it's on. Quiet milestones at 1 h, 10 h, 1 day and 1 week, one line each, never confetti.
+- [ ] **M5 Instead** (C3). Pick up to 3 "rather do" items, either apps (Kindle, Duolingo, a call to Mom) or plain text (a walk). They show on the pause and the block card as one-tap choices; choosing one counts as a resist. Prefill from installed reading, music and learning apps; remember recent text entries as chips. Ask once at the end of onboarding, skippable.
+- [ ] **M6 End-of-trial recap** (C2, I24). Three days before the end and on the last day: what Pro did ("Blocked Shorts 41 times · 6 h back · 3 focus sessions"), what stays free, and the prices. No countdown pressure. After the trial, free features keep working without nags.
+- [ ] **M7 Next event line** (C2, P5). The next calendar event under the date, with optional READ_CALENDAR asked at the moment it's needed. Eases "I'll miss my meeting".
+
+### M-2: right after launch (1.9)
+
+- [ ] **M8 Weekly letter** (piece G plus S4). A Sunday "letter" with time back, the best day, and one suggestion. Free in the app per D2. An optional share card (an image made on the phone).
+- [ ] **M9 Buddy share** (C2, S5). Pick one contact; on Sunday Yoga drafts the summary into the share sheet. No accounts and no server.
+- [ ] **M10 Pause by reason** (C2). The pause offers "Bored · Stressed · Habit · Need it". Bored offers Instead, Stressed a 30-second breath, Habit a "close" action, Need it the normal hold. Keep the counts on the phone and feed them into the weekly letter.
+- [ ] **M11 Opens-per-day limit** (C3, uses piece H signals). For checkers: "Instagram 10 opens a day"; the 11th open gets the pause with the count.
+- [ ] **M12 Gestures** (C1, P2). Double-tap to lock (through Accessibility, no device admin) and swipe left or right to a chosen app.
+- [ ] **M13 Today's three and the calm first hour** (C3, P4 plus S3). Up to 3 intentions under the clock; for the first 30 min after the first unlock, home shows only these and essentials.
+- [ ] **M14 What Yoga read today** (C2). Settings → Privacy: today's guard actions as plain lines ("Blocked Shorts 4×, read nothing else"). It answers the Accessibility worry.
+
+### M-3: later (larger, or needs a new Play declaration)
+
+- [ ] **M15** Facebook Reels and Snapchat Spotlight blocking (needs a declaration update).
+- [ ] **M16** Website and adult-content blocker (P6).
+- [ ] **M17** Wind-down message at bedtime plus the I9 introduction.
+- [ ] **M18** Focus sounds (P9). Skip leaderboards, redeemable points and uninstall locks (see the analysis).
+
 ## Phone checks still open
 
 - [x] 1.4 (5) on internal testing, 10 Nov (v1.4-5): onboarding v3, home display styles, work apps.
