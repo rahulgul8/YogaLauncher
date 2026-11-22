@@ -165,7 +165,7 @@ These come before section M. Once all of N is merged and checked, release to int
 - [ ] **N4 Greyscale through Android Modes** (C3). On Android 15+, a Yoga mode (`AutomaticZenRule` with `ZenDeviceEffects.setShouldDisplayGrayscale`) turns the whole phone grey without a computer. It needs Do Not Disturb access, which the user grants in Settings, and silences nothing. Android 14 and older keep the adb permission or launcher-only grey. Status: docs/plans/greyscale-modes.md.
 - [ ] **N5 Animated flame** (C3). Replace the 🔥 emoji in the value-of-time pill with a stylised, drawn flame: three layered shapes, a slow flicker, and colours from the active look. It grows with the amount, and Reduce motion makes it still.
 - [ ] **N6 Shorts count across apps** (C3). One count of short videos watched today across YouTube Shorts, Instagram Reels and WhatsApp Status, continuing from app to app. A new video is counted on each swipe to the next one. Show it in the pill ("14 Shorts today"); tapping it shows a breakdown by app and hour. It counts only what plays (passes, allowances, breaks); blocked opens stay in "Resisted". Update the Accessibility disclosure and the Play declaration.
-- [ ] **N7 Usage screen redesign** (mock-ups first; the founder picks a direction, then build).
+- [ ] **N7 Usage screen redesign.** Three mock-ups shown on 22 Nov: A Budget (time left against the allowance, where the day went, apps with opens), B Your day (timeline, longest stretch, pickups, hardest hour), C Versus usual (difference from the usual day, kinds against usual markers, week against the limit). Waiting on the founder's pick or corrections.
 
 ## M. Emotional gaps: complete before launch (22 Nov 2026)
 
