@@ -1,6 +1,7 @@
 package `in`.tuwi.yogaphone.guard
 
 import android.text.SpannableString
+import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.TextPaint
 import android.text.method.LinkMovementMethod
@@ -22,10 +23,10 @@ fun addBlockIntroduction(scope: CoroutineScope, app: YogaApplication, view: Text
         if (!isCurrent()) return@launch
         val target = intro.targetSurface ?: return@launch
         val name = if (target == GuardSurface.INSTAGRAM) "Reels" else "Shorts"
-        val original = view.text.toString()
+        val original: CharSequence = SpannableString(view.text)
         fun render(line: String, actions: List<Pair<String, () -> Unit>>) {
-            val text = "$original\n$line" + actions.joinToString("") { "   ${it.first}" }
-            view.text = SpannableString(text).apply {
+            val text = SpannableStringBuilder(original).append("\n$line" + actions.joinToString("") { "   ${it.first}" })
+            view.text = text.apply {
                 actions.forEach { (label, action) ->
                     val start = text.lastIndexOf(label)
                     setSpan(object : ClickableSpan() {
@@ -68,9 +69,9 @@ fun addBlockIntroduction(scope: CoroutineScope, app: YogaApplication, view: Text
 
 /** Same appended-line overlay mechanism as introductions, with a 48 dp action line. */
 fun addWatchAnyway(view: TextView, accent: Int, lineHeight: Int, action: () -> Unit) {
-    val text = "${view.text}\nWatch anyway"
-    val start = text.lastIndexOf("Watch anyway")
-    view.text = SpannableString(text).apply {
+    val text = SpannableStringBuilder(view.text).append("\nWatch anyway")
+    val start = text.length - "Watch anyway".length
+    view.text = text.apply {
         setSpan(object : ClickableSpan() {
             override fun onClick(widget: View) = action()
             override fun updateDrawState(ds: TextPaint) { ds.color = accent; ds.isUnderlineText = false }

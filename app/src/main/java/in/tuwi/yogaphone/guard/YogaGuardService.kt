@@ -509,7 +509,27 @@ class YogaGuardService : AccessibilityService() {
         maxWidth = resources.displayMetrics.widthPixels - dp(32)
         styleOverlay(this)
     }
-    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+    /** Block card: a full-width rounded card with a bold headline and a muted detail line, unlike the one-line pill. */
+    private fun cardLabel(headline: String, detail: String) = TextView(this).apply {
+        val width = resources.displayMetrics.widthPixels - dp(32)
+        minWidth = width; maxWidth = width
+        textSize = 14f
+        setPadding(dp(20), dp(16), dp(20), dp(12))
+        setLineSpacing(dp(2).toFloat(), 1f)
+        setTextColor(overlayTokens.text.toArgb())
+        background = GradientDrawable().apply {
+            setColor(overlayTokens.high.toArgb())
+            setStroke(dp(1), overlayTokens.line.toArgb())
+            cornerRadius = dp(20).toFloat()
+        }
+        val full = "$headline\n$detail"
+        text = SpannableString(full).apply {
+            setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, headline.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            setSpan(android.text.style.AbsoluteSizeSpan(17, true), 0, headline.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            setSpan(ForegroundColorSpan(overlayTokens.muted.toArgb()), headline.length + 1, full.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+    }
+    private fun dp(value: Int) =(value * resources.displayMetrics.density).toInt()
     private fun showPill(text: String, description: String, calm: Boolean = false, isPass: Boolean = false, action: (() -> Unit)? = null) {
         passPill = isPass
         pillAction = action
@@ -558,7 +578,8 @@ class YogaGuardService : AccessibilityService() {
         val name = surface.shortName()
         val headline = expiredMinutes?.let { "Your $it minutes are up" } ?: if (surface == GuardSurface.WHATSAPP_STATUS) "Status is off" else "$name are off"
         val available = if (surface == GuardSurface.WHATSAPP_STATUS) "Chats and calls still work" else "Regular videos still work"
-        card = label().apply { text = "$headline \u00b7 $available \u00b7 Blocked ${(gate.daily.blocks[surface] ?: 0).let { if (it == 1) "once" else "$it times" }} today" }
+        val count = (gate.daily.blocks[surface] ?: 0).let { if (it == 1) "once" else "$it times" }
+        card = cardLabel(headline, "$available \u00b7 Blocked $count today")
         windows.addView(card, params(dp(140)))
         fun keepVisible(millis: Long) {
             cardRemoval?.cancel()
