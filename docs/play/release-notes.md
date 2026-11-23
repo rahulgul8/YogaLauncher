@@ -2,6 +2,17 @@
 
 One section per version code. Each language goes in its own tag; 500 characters at most.
 
+## 1.8 (10)
+
+```
+<en-US>
+New: planned breaks. Set a movie night or a free Sunday ahead of time, and your limits step aside for just that window (Shorts too, if you choose).
+See how many Shorts and Reels you watched today, counted across YouTube, Instagram and more. Tap for the breakdown.
+A clearer Usage screen: today's total, what went on distracting apps, and a new Insights view.
+Simple monochrome icons, a calmer welcome, an animated streak flame, and the whole phone can turn grey on Android 15.
+</en-US>
+```
+
 ## 1.7 (9)
 
 ```
