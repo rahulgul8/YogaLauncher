@@ -244,3 +244,12 @@ Why: [docs/research/emotional-gap-analysis.md](docs/research/emotional-gap-analy
 - [ ] Phone check, W1: set an intention on home (chips show the last 3, newest first); lock screen shows it below the clock; next day it falls back to the morning note, then the date.
 - [ ] Phone check, W1: allowance left is off by default; turning it on adds "· N min left" and nothing else leaks.
 - [ ] Phone check, W1: turn the feature off and set another default home: Yoga stops touching the wallpaper. If the lock flag is ignored by the phone, the explanation shows.
+
+## Shorts counter styles
+
+- [ ] Phone-check all five styles animate and match the approved preview.
+- [ ] Phone-check the badge count rolls up and the icon flares on every increment.
+- [ ] Phone-check milestone cards appear at 10, 25 and 50 once per day, including after a service restart.
+- [ ] Phone-check sound is off by default and plays only when the ringer and media volume allow it.
+- [ ] Phone-check Android animations off shows a static counter frame.
+- [ ] Phone-check the style and Off/Subtle/Full sound picker in onboarding and Guard settings.

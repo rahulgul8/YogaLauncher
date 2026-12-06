@@ -16,6 +16,14 @@ import `in`.tuwi.yogaphone.usage.*
 import kotlinx.coroutines.launch
 import java.util.Currency
 
+private fun readableName(style: GuardStyle) = when (style) {
+    GuardStyle.SIMPLE -> "Simple"
+    GuardStyle.FIRE_HEAD -> "Fire Head"
+    GuardStyle.MONEY_BURNING -> "Money Burning"
+    GuardStyle.HEARTBEAT -> "Heartbeat"
+    GuardStyle.BRAIN_MELT -> "Brain Melt"
+}
+
 @Composable
 fun ValueOfTimeSettingsScreen(state: UsageUiState, viewModel: UsageViewModel, guardPrefs: GuardPrefs, onGuard: () -> Unit, onBack: () -> Unit) {
     val p = state.preferences
@@ -60,7 +68,7 @@ fun ValueOfTimeSettingsScreen(state: UsageUiState, viewModel: UsageViewModel, gu
             }
             item { YogaSection("Style") }
             item { YogaChipRow {
-                GuardStyle.entries.forEach { style -> YogaChip(if (style == GuardStyle.BURNING) "Burning" else "Gentle", guard.style == style,
+                GuardStyle.entries.forEach { style -> YogaChip(readableName(style), guard.style == style,
                     onClick = { scope.launch { guardPrefs.update { it.copy(style = style) } } }) }
             } }
             item { YogaSection("Start counting") }

@@ -1,7 +1,24 @@
 package `in`.tuwi.yogaphone.ui
 
+import `in`.tuwi.yogaphone.guard.CounterSound
+import `in`.tuwi.yogaphone.guard.GuardStyle
+
 /** Onboarding v4 (docs/plans/onboarding-v4.md). ALLOWANCE and NUDGES appear only after "Customise" on the pace step. */
 internal enum class Step { HELLO, WHAT_FOR, MIRROR, PACE, ALLOWANCE, NUDGES, FEEL, BREAKS, YOURS, SWITCH_ON, PROMISE }
+
+internal fun counterStyleName(style: GuardStyle) = when (style) {
+    GuardStyle.SIMPLE -> "Simple"
+    GuardStyle.FIRE_HEAD -> "Fire head"
+    GuardStyle.MONEY_BURNING -> "Money"
+    GuardStyle.HEARTBEAT -> "Heartbeat"
+    GuardStyle.BRAIN_MELT -> "Brain melt"
+}
+
+internal fun counterSoundName(sound: CounterSound) = when (sound) {
+    CounterSound.OFF -> "Off"
+    CounterSound.SUBTLE -> "Subtle"
+    CounterSound.FULL -> "Full"
+}
 
 internal fun onboardingSteps(
     previousVersion: Int,

@@ -2,6 +2,17 @@
 
 One section per version code. Each language goes in its own tag; 500 characters at most.
 
+## 1.9 (11)
+
+```
+<en-US>
+Pick how Shorts are counted: a fire head, burning money, a racing heart or a melting brain, with optional subtle sound.
+Home now shows total screen time, time on distracting apps, and unlocks. Tap a category to see its apps. Clock and alarms no longer count.
+Apps reopened from Recents get the same pause, with time left shown on screen.
+New: a Yoga wallpaper for home and lock, with today's intention on the lock screen.
+</en-US>
+```
+
 ## 1.8 (10)
 
 ```
