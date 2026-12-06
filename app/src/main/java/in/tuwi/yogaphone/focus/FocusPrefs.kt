@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.map
 data class FocusPreferences(
     val delayEnabled: Boolean = true,
     val pauseOutsideLaunches: Boolean = true,
+    val showPassTimer: Boolean = true,
     val delaySeconds: Int = 5,
     val dontAskMinutes: Int = 5,
     val delayOptOut: Set<String> = emptySet(),
@@ -34,6 +35,7 @@ class FocusPrefs(private val context: Context) {
     private object Keys {
         val delayEnabled = booleanPreferencesKey("delay_enabled")
         val pauseOutsideLaunches = booleanPreferencesKey("pause_outside_launches")
+        val showPassTimer = booleanPreferencesKey("show_pass_timer")
         val delaySeconds = intPreferencesKey("delay_seconds")
         val dontAsk = intPreferencesKey("delay_dont_ask_minutes")
         val optOut = stringSetPreferencesKey("delay_opt_out")
@@ -57,6 +59,7 @@ class FocusPrefs(private val context: Context) {
 
     private fun read(p: Preferences) = FocusPreferences(
         delayEnabled = p[Keys.delayEnabled] ?: true,
+        showPassTimer = p[Keys.showPassTimer] ?: true,
         pauseOutsideLaunches = p[Keys.pauseOutsideLaunches] ?: (p[Keys.delayEnabled] ?: true),
         delaySeconds = (p[Keys.delaySeconds] ?: 5).coerceIn(2, 10),
         dontAskMinutes = p[Keys.dontAsk] ?: 5,
@@ -74,6 +77,7 @@ class FocusPrefs(private val context: Context) {
 
     suspend fun setDelayEnabled(value: Boolean) = edit { it[Keys.delayEnabled] = value }
     suspend fun setPauseOutsideLaunches(value: Boolean) = edit { it[Keys.pauseOutsideLaunches] = value }
+    suspend fun setShowPassTimer(value: Boolean) = edit { it[Keys.showPassTimer] = value }
     suspend fun setDelaySeconds(value: Int) = edit { it[Keys.delaySeconds] = value.coerceIn(2, 10) }
     suspend fun setDontAskMinutes(value: Int) = edit { it[Keys.dontAsk] = value }
     suspend fun setDelayOptOut(pkg: String, optOut: Boolean) = edit {
@@ -98,32 +102,49 @@ class FocusPrefs(private val context: Context) {
     suspend fun lastContinuedAt(pkg: String): Long? = DelayGate.decode(context.dataStore.data.first()[Keys.continued].orEmpty())[pkg]
 
     /** Returns live passes and prunes expired ones from storage. */
-    suspend fun pausePasses(now: Long): Map<String, Long> {
-        var live = emptyMap<String, Long>()
+    suspend fun pausePasses(now: Long): Map<String, PausePass> {
+        var live = emptyMap<String, PausePass>()
         edit {
-            live = PausePassGate.active(PausePassGate.decode(it[Keys.pausePasses].orEmpty()), now)
-            it[Keys.pausePasses] = PausePassGate.encode(live)
+            live = PausePassBudget.active(PausePassBudget.decode(it[Keys.pausePasses].orEmpty()), now)
+            it[Keys.pausePasses] = PausePassBudget.encode(live)
         }
         return live
     }
 
-    suspend fun hasActivePausePass(pkg: String, now: Long): Boolean =
-        PausePassGate.isActive(pausePasses(now)[pkg], now)
+    /** Live passes as they change, for the guard service's counter and timer. */
+    val passes: Flow<Map<String, PausePass>> = context.dataStore.data.map {
+        PausePassBudget.decode(it[Keys.pausePasses].orEmpty())
+    }
+
+    suspend fun hasActivePausePass(pkg: String, now: Long): Boolean = pausePasses(now)[pkg] != null
+
+    /** Adds foreground time to a counted pass. */
+    suspend fun addPassUsage(pkg: String, deltaMs: Long) {
+        if (deltaMs <= 0) return
+        edit {
+            val all = PausePassBudget.decode(it[Keys.pausePasses].orEmpty())
+            val pass = all[pkg] ?: return@edit
+            it[Keys.pausePasses] = PausePassBudget.encode(all + (pkg to pass.withUsage(deltaMs)))
+        }
+    }
 
     suspend fun lastPassMinutes(pkg: String): Int? =
         PausePassGate.decode(context.dataStore.data.first()[Keys.lastPassMinutes].orEmpty())[pkg]?.toInt()
 
-    suspend fun recordPausePass(pkg: String, minutes: Int, purpose: String?, now: Long): Long {
-        val until = now + minutes * 60_000L
+    /** [counted] is true when the guard service is on and can count use; otherwise the pass is a plain clock. */
+    suspend fun recordPausePass(pkg: String, minutes: Int, purpose: String?, now: Long, counted: Boolean): PausePass {
+        val zone = java.time.ZoneId.systemDefault()
+        val endOfDay = java.time.LocalDate.now(zone).plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val pass = PausePassBudget.grant(minutes, now, counted, endOfDay)
         edit {
-            val passes = PausePassGate.decode(it[Keys.pausePasses].orEmpty())
-            it[Keys.pausePasses] = PausePassGate.encode(PausePassGate.record(passes, pkg, until, now))
+            val passes = PausePassBudget.active(PausePassBudget.decode(it[Keys.pausePasses].orEmpty()), now)
+            it[Keys.pausePasses] = PausePassBudget.encode(passes + (pkg to pass))
             val choices = PausePassGate.decode(it[Keys.lastPassMinutes].orEmpty()) + (pkg to minutes.toLong())
             it[Keys.lastPassMinutes] = PausePassGate.encode(choices)
             if (!purpose.isNullOrBlank()) it[Keys.delayPurposes] =
                 updateRecentList(it[Keys.delayPurposes].split(), purpose).joinToString(SEPARATOR)
         }
-        return until
+        return pass
     }
 
     suspend fun dndState(): Pair<Boolean, Int?> = context.dataStore.data.first().let { (it[Keys.dndChangedByYoga] == true) to it[Keys.previousFilter] }

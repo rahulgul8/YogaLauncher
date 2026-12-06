@@ -168,6 +168,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setDelayEnabled(value: Boolean) = launch { repository.prefs.setDelayEnabled(value) }
     fun setPauseOutsideLaunches(value: Boolean) = launch { repository.prefs.setPauseOutsideLaunches(value) }
+    fun setShowPassTimer(value: Boolean) = launch { repository.prefs.setShowPassTimer(value) }
     fun setDelaySeconds(value: Int) = launch { repository.prefs.setDelaySeconds(value) }
     fun setDontAskMinutes(value: Int) = launch { repository.prefs.setDontAskMinutes(value) }
     fun setDelayOptOut(pkg: String, value: Boolean) = launch { repository.prefs.setDelayOptOut(pkg, value) }
