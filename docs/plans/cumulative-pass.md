@@ -16,3 +16,12 @@ Asking for 15 min grants 15 min of foreground use of that app. Minimise at 5 min
 
 ## Proving
 Unit tests for `PausePassBudget` (grant, usage across two sessions, clamp, cap, end of day, old-format decode, boundary equals) and for the usage-delta rule if extracted pure. `./gradlew :app:testDebugUnitTest -Pkotlin.daemon.jvmargs=-Xmx3g -Dorg.gradle.jvmargs=-Xmx3g -Pkotlin.compiler.execution.strategy=in-process` and `:app:compileReleaseKotlin` with the same flags (default heap runs out of memory here).
+
+## On-screen time left (added 6 Dec)
+Show the remaining pass time while the passed app is in front, animated, so the person sees they must put the phone down.
+- **Where:** `YogaGuardService` overlay (TYPE_ACCESSIBILITY_OVERLAY, same as `showPill`). The existing counter pill (`showPill`, Shorts count / value of time) only exists in some contexts, so: when that pill is showing, append " · N min left" to it (it already does this for Shorts passes at `passLeft`; extend `passLeft` to the pause-pass budget for the foreground package); when it is not showing, show a small standalone timer pill with the same look, same drag position (`positionY`), same tokens. Never two pills at once.
+- **Animation (cheap, no new deps):** a thin progress arc or bar around/under the text that drains with `remaining/budget`, updated every second from the ticker; colour eases from text colour to the accent/warm token over the last 20%; in the last 2 minutes a slow 2 s pulse (alpha 1.0-0.6) via `ValueAnimator`; last 10 s show seconds ("0:09"). Respect reduced motion (`Settings.Global.ANIMATOR_DURATION_SCALE == 0` -> no pulse, no easing).
+- **Rounding:** minutes round up, as today (`+59_999`); under 1 min show seconds.
+- **Setting:** on by default; one toggle in Focus settings next to the outside-launch toggle ("Show time left over apps").
+- **Counting honesty:** the displayed time is the same `PausePassBudget.remaining` that gates; no separate clock.
+- Unit test the text/threshold/colour-phase decisions as a pure function (`PassTimerFormat`).
