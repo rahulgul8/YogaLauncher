@@ -28,6 +28,7 @@ import android.text.style.ForegroundColorSpan
 import androidx.compose.ui.graphics.toArgb
 import `in`.tuwi.yogaphone.YogaApplication
 import `in`.tuwi.yogaphone.data.Prefs
+import `in`.tuwi.yogaphone.focus.FocusPreferences
 import `in`.tuwi.yogaphone.focus.frees
 import `in`.tuwi.yogaphone.profiles.Categories
 import `in`.tuwi.yogaphone.ui.theme.Tokens
@@ -79,6 +80,7 @@ class YogaGuardService : AccessibilityService() {
     private var detected: GuardSurface? = null
     private var watchInfo = WatchInfo()
     private var learningPreferences = LearningPreferences()
+    private var focusPreferences = FocusPreferences()
     private var learningPro = false
     private var learningNow = false
     private var learningTickAt: Long? = null
@@ -113,6 +115,7 @@ class YogaGuardService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        refreshPackageRoles()
         val filter = IntentFilter().apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT) }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenReceiver, filter, RECEIVER_NOT_EXPORTED)
         else @Suppress("DEPRECATION") registerReceiver(screenReceiver, filter)
@@ -134,6 +137,11 @@ class YogaGuardService : AccessibilityService() {
                 learningPreferences = it
                 if (learningOn() != wasOn) restartTicker()
                 inspect = true; requests.trySend(Unit)
+            } }
+            launch { yoga.focusPrefs.preferences.collect { p ->
+                val wasEnabled = focusPreferences.pauseOutsideLaunches
+                focusPreferences = p
+                if (p.pauseOutsideLaunches && !wasEnabled) refreshPackageRoles()
             } }
             val storedDaily = yoga.guardPrefs.daily.first()
             gate = ShortsGate(storedDaily)
@@ -206,7 +214,7 @@ class YogaGuardService : AccessibilityService() {
         val activityClass = event.className?.toString()?.takeUnless {
             it.startsWith("android.widget.") || it.startsWith("android.view.")
         }
-        if (!serviceActive()) {
+        if (!serviceActive() && !focusPreferences.pauseOutsideLaunches) {
             if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
                 if (pkg != foreground) foregroundActivity = null
                 if (activityClass != null) foregroundActivity = activityClass
@@ -218,17 +226,19 @@ class YogaGuardService : AccessibilityService() {
             // Own accessibility overlays must not replace the app underneath them.
             if (pkg == packageName && (event.className?.toString().orEmpty().startsWith("android.widget.") ||
                 event.className?.toString().orEmpty().startsWith("android.view."))) return
-            if (pkg != foreground) refreshPackageRoles()
+            val switched = pkg != foreground
+            if (switched) refreshPackageRoles()
             if (pkg == "com.android.systemui" || pkg in keyboards) {
                 obstructed = true; generation++; foregroundSince = SystemClock.elapsedRealtime(); liveSuspended = true; detected = null; hidePill(); hideCard()
                 if (serviceActive()) requests.trySend(Unit)
                 return
             }
             obstructed = false
-            if (pkg != foreground) {
+            if (switched) {
                 foregroundActivity = null
                 foreground = pkg; foregroundSince = SystemClock.elapsedRealtime(); generation++
                 detected = null; hidePill()
+                if (focusPreferences.pauseOutsideLaunches) scope.launch { gateOutsideLaunch(pkg) }
             }
             if (activityClass != null) foregroundActivity = activityClass
             if (serviceActive()) { shortsCountPending = true; inspect = true; requests.trySend(Unit) }
@@ -241,6 +251,40 @@ class YogaGuardService : AccessibilityService() {
             obstructed = false
             shortsCountPending = true; inspect = true; requests.trySend(Unit)
         }
+    }
+
+    private suspend fun gateOutsideLaunch(pkg: String) {
+        val now = System.currentTimeMillis()
+        val entry = yoga.database.appEntryDao().get(pkg)
+        val classification = AppClassifier(this).classify(pkg, entry)
+        val activeFocus = yoga.focusRepository.activeFocus.first()
+        val focusPaused = activeFocus != null &&
+            ProGate.allows(ProFeature.FOCUS, yoga.proRepository.current()) &&
+            classification.distracting && pkg !in focusPreferences.focusAllowed
+        val activeBreak = if (activeFocus == null) yoga.breakRepository.activeAtEpoch(now) else null
+        val urgent = yoga.urgentAccessRepository.current().windows[pkg]
+        if (foreground != pkg || !OutsideLaunchPolicy.shouldGate(
+                pkg = pkg,
+                now = now,
+                ownPkg = packageName,
+                homePackages = homePackages,
+                keyboards = keyboards,
+                isDistractingOrFocusPaused = classification.distracting || focusPaused,
+                delayEnabled = focusPreferences.delayEnabled || focusPaused,
+                delayOptOut = pkg in focusPreferences.delayOptOut && !focusPaused,
+                hasPausePass = yoga.focusPrefs.hasActivePausePass(pkg, now),
+                urgentLive = UrgentWindowPolicy.isLive(urgent, now),
+                breakFrees = activeBreak?.frees(pkg, classification.distracting) == true,
+                lastYogaLaunchAt = LaunchLedger.lastYogaLaunchAt(pkg),
+                lastGateAt = LaunchLedger.lastGateAt(pkg),
+            )) return
+        LaunchLedger.recordGate(pkg, now)
+        performGlobalAction(GLOBAL_ACTION_HOME)
+        startActivity(Intent(this, `in`.tuwi.yogaphone.MainActivity::class.java)
+            .setAction(`in`.tuwi.yogaphone.MainActivity.ACTION_GATE_APP)
+            .putExtra(`in`.tuwi.yogaphone.MainActivity.EXTRA_GATE_PACKAGE, pkg)
+            .putExtra(`in`.tuwi.yogaphone.MainActivity.EXTRA_LIMIT_TOKEN, `in`.tuwi.yogaphone.MainActivity.LIMIT_TOKEN)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP))
     }
 
     private suspend fun update() {

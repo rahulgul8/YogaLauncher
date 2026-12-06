@@ -179,6 +179,7 @@ private data class PendingPause(
 
 private data class PendingLimit(val app: AppModel, val query: String, val allowanceMinutes: Int)
 private data class ExternalLimitRequest(val packageName: String, val label: String, val allowanceMinutes: Int, val nonce: Long)
+private data class ExternalGateRequest(val packageName: String, val nonce: Long)
 
 class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
@@ -200,6 +201,7 @@ class MainActivity : ComponentActivity() {
     private var insightsRequest by mutableIntStateOf(0)
     private var planBreakRequest by mutableIntStateOf(0)
     private var externalLimitRequest by mutableStateOf<ExternalLimitRequest?>(null)
+    private var externalGateRequest by mutableStateOf<ExternalGateRequest?>(null)
     private val updateLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
         (application as YogaApplication).updateController.onUpdateFlowResult(it.resultCode)
     }
@@ -218,6 +220,7 @@ class MainActivity : ComponentActivity() {
         readIntroPreview(intent)
         readReviewPreview(intent)
         readLimitRequest(intent)
+        readGateRequest(intent)
         if (intent.action == UsageNotifications.ACTION_DETAILS) usageRequest++
         if (intent.action == ACTION_SHORTS_TODAY) shortsRequest++
         if (intent.action == QuietRepository.ACTION_OPEN_DIGEST) digestRequest++
@@ -225,7 +228,8 @@ class MainActivity : ComponentActivity() {
         if (intent.action == ACTION_PLAN_BREAK) planBreakRequest++
         setContent {
             YogaLauncherApp(viewModel, usageViewModel, focusViewModel, homeRequest, homeAgainRequest, usageRequest, shortsRequest,
-                digestRequest, insightsRequest, planBreakRequest, externalLimitRequest, ::clearLimitRequest)
+                digestRequest, insightsRequest, planBreakRequest, externalLimitRequest, ::clearLimitRequest,
+                externalGateRequest, ::clearGateRequest)
         }
     }
 
@@ -235,6 +239,7 @@ class MainActivity : ComponentActivity() {
         readIntroPreview(intent)
         readReviewPreview(intent)
         readLimitRequest(intent)
+        readGateRequest(intent)
         if (intent.action == UsageNotifications.ACTION_DETAILS) usageRequest++
         if (intent.action == ACTION_SHORTS_TODAY) shortsRequest++
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
@@ -273,6 +278,20 @@ class MainActivity : ComponentActivity() {
 
     private fun clearLimitRequest() {
         externalLimitRequest = null
+        setIntent(Intent(this, MainActivity::class.java).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+    }
+
+    private fun readGateRequest(intent: Intent) {
+        if (intent.action != ACTION_GATE_APP) return
+        if (intent.getStringExtra(EXTRA_LIMIT_TOKEN) != LIMIT_TOKEN) return
+        externalGateRequest = ExternalGateRequest(
+            intent.getStringExtra(EXTRA_GATE_PACKAGE) ?: return,
+            System.nanoTime(),
+        )
+    }
+
+    private fun clearGateRequest() {
+        externalGateRequest = null
         setIntent(Intent(this, MainActivity::class.java).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
     }
 
@@ -318,12 +337,14 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val ACTION_TIME_UP = "in.tuwi.yogaphone.TIME_UP"
+        const val ACTION_GATE_APP = "in.tuwi.yogaphone.GATE_APP"
         const val ACTION_SHORTS_TODAY = "in.tuwi.yogaphone.SHORTS_TODAY"
         const val ACTION_PLAN_BREAK = "in.tuwi.yogaphone.PLAN_BREAK"
         const val EXTRA_LIMIT_PACKAGE = "limit_package"
         const val EXTRA_LIMIT_LABEL = "limit_label"
         const val EXTRA_LIMIT_MINUTES = "limit_minutes"
         const val EXTRA_LIMIT_TOKEN = "limit_token"
+        const val EXTRA_GATE_PACKAGE = "gate_package"
         /** Random per process, so other apps can't open the Time's up screen. */
         val LIMIT_TOKEN: String = java.util.UUID.randomUUID().toString()
     }
@@ -332,7 +353,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun YogaLauncherApp(viewModel: MainViewModel, usageViewModel: UsageViewModel, focusViewModel: FocusViewModel,
     homeRequest: Int, homeAgainRequest: Int, usageRequest: Int, shortsRequest: Int, digestRequest: Int, insightsRequest: Int, planBreakRequest: Int,
-    externalLimitRequest: ExternalLimitRequest?, onLimitHandled: () -> Unit) {
+    externalLimitRequest: ExternalLimitRequest?, onLimitHandled: () -> Unit,
+    externalGateRequest: ExternalGateRequest?, onGateHandled: () -> Unit) {
     val uiState by viewModel.uiState.collectAsState()
     val pro by (androidx.compose.ui.platform.LocalContext.current.applicationContext as YogaApplication).proRepository.state.collectAsState()
     val focusState by focusViewModel.state.collectAsState()
@@ -365,7 +387,7 @@ private fun YogaLauncherApp(viewModel: MainViewModel, usageViewModel: UsageViewM
             `in`.tuwi.yogaphone.ui.IntroActionHost {
                 LauncherNavigation(viewModel, usageViewModel, focusViewModel, focusState, uiState, homeRequest, homeAgainRequest,
                     usageRequest, shortsRequest, digestRequest, greyReason, quietPrefs, quiet, insightsRequest, planBreakRequest,
-                    externalLimitRequest, onLimitHandled)
+                    externalLimitRequest, onLimitHandled, externalGateRequest, onGateHandled)
             }
         }
     }
@@ -390,6 +412,8 @@ private fun LauncherNavigation(
     planBreakRequest: Int,
     externalLimitRequest: ExternalLimitRequest?,
     onLimitHandled: () -> Unit,
+    externalGateRequest: ExternalGateRequest?,
+    onGateHandled: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val yoga = androidx.compose.ui.platform.LocalContext.current.applicationContext as YogaApplication
@@ -609,6 +633,21 @@ private fun LauncherNavigation(
                 )
             }
         }
+    }
+
+    LaunchedEffect(externalGateRequest?.nonce, uiState.isLoading, focusState.classifications) {
+        val request = externalGateRequest ?: return@LaunchedEffect
+        if (uiState.isLoading || request.packageName !in focusState.classifications) return@LaunchedEffect
+        val app = uiState.allApps.firstOrNull { it.appPackage == request.packageName } ?: run {
+            val label = runCatching {
+                context.packageManager.getApplicationLabel(
+                    context.packageManager.getApplicationInfo(request.packageName, 0),
+                ).toString()
+            }.getOrDefault("App")
+            AppModel(label, request.packageName, null, android.os.Process.myUserHandle())
+        }
+        onGateHandled()
+        requestLaunch(app)
     }
 
     fun resetToHome() {

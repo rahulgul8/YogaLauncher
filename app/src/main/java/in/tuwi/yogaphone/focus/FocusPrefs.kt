@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.map
 
 data class FocusPreferences(
     val delayEnabled: Boolean = true,
+    val pauseOutsideLaunches: Boolean = true,
     val delaySeconds: Int = 5,
     val dontAskMinutes: Int = 5,
     val delayOptOut: Set<String> = emptySet(),
@@ -32,6 +33,7 @@ private const val SEPARATOR = "\u001F"
 class FocusPrefs(private val context: Context) {
     private object Keys {
         val delayEnabled = booleanPreferencesKey("delay_enabled")
+        val pauseOutsideLaunches = booleanPreferencesKey("pause_outside_launches")
         val delaySeconds = intPreferencesKey("delay_seconds")
         val dontAsk = intPreferencesKey("delay_dont_ask_minutes")
         val optOut = stringSetPreferencesKey("delay_opt_out")
@@ -55,6 +57,7 @@ class FocusPrefs(private val context: Context) {
 
     private fun read(p: Preferences) = FocusPreferences(
         delayEnabled = p[Keys.delayEnabled] ?: true,
+        pauseOutsideLaunches = p[Keys.pauseOutsideLaunches] ?: (p[Keys.delayEnabled] ?: true),
         delaySeconds = (p[Keys.delaySeconds] ?: 5).coerceIn(2, 10),
         dontAskMinutes = p[Keys.dontAsk] ?: 5,
         delayOptOut = p[Keys.optOut].orEmpty(),
@@ -70,6 +73,7 @@ class FocusPrefs(private val context: Context) {
     private fun String?.split() = this?.split(SEPARATOR)?.filter(String::isNotBlank).orEmpty()
 
     suspend fun setDelayEnabled(value: Boolean) = edit { it[Keys.delayEnabled] = value }
+    suspend fun setPauseOutsideLaunches(value: Boolean) = edit { it[Keys.pauseOutsideLaunches] = value }
     suspend fun setDelaySeconds(value: Int) = edit { it[Keys.delaySeconds] = value.coerceIn(2, 10) }
     suspend fun setDontAskMinutes(value: Int) = edit { it[Keys.dontAsk] = value }
     suspend fun setDelayOptOut(pkg: String, optOut: Boolean) = edit {
