@@ -29,6 +29,9 @@ import androidx.compose.ui.graphics.toArgb
 import `in`.tuwi.yogaphone.YogaApplication
 import `in`.tuwi.yogaphone.data.Prefs
 import `in`.tuwi.yogaphone.focus.FocusPreferences
+import `in`.tuwi.yogaphone.focus.PassTimerFormat
+import `in`.tuwi.yogaphone.focus.PausePass
+import `in`.tuwi.yogaphone.focus.PausePassBudget
 import `in`.tuwi.yogaphone.focus.frees
 import `in`.tuwi.yogaphone.profiles.Categories
 import `in`.tuwi.yogaphone.ui.theme.Tokens
@@ -81,6 +84,15 @@ class YogaGuardService : AccessibilityService() {
     private var watchInfo = WatchInfo()
     private var learningPreferences = LearningPreferences()
     private var focusPreferences = FocusPreferences()
+    // Pause passes: counted use (see PausePassBudget) and the time-left timer.
+    private var passes = emptyMap<String, PausePass>()
+    private val localUsed = mutableMapOf<String, Pair<Long, Long>>() // pkg -> (pass expiresAt, used ms seen here)
+    private val flushedUsed = mutableMapOf<String, Long>()
+    private var passTickAt: Long? = null
+    private var passTickPkg: String? = null
+    private var passLastFlushAt = 0L
+    private var passSuffix: String? = null
+    private var timerView: PassTimerView? = null
     private var learningPro = false
     private var learningNow = false
     private var learningTickAt: Long? = null
@@ -115,6 +127,7 @@ class YogaGuardService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        connected = true
         refreshPackageRoles()
         val filter = IntentFilter().apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT) }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenReceiver, filter, RECEIVER_NOT_EXPORTED)
@@ -138,6 +151,8 @@ class YogaGuardService : AccessibilityService() {
                 if (learningOn() != wasOn) restartTicker()
                 inspect = true; requests.trySend(Unit)
             } }
+            launch { yoga.focusPrefs.passes.collect { updatePasses(it) } }
+            launch { while (isActive) { runCatching { passTick() }; delay(if (timerView != null) 500 else 1_000) } }
             launch { yoga.focusPrefs.preferences.collect { p ->
                 val wasEnabled = focusPreferences.pauseOutsideLaunches
                 focusPreferences = p
@@ -252,6 +267,81 @@ class YogaGuardService : AccessibilityService() {
             shortsCountPending = true; inspect = true; requests.trySend(Unit)
         }
     }
+
+    private fun updatePasses(next: Map<String, PausePass>) {
+        passes = next
+        localUsed.keys.retainAll(next.keys); flushedUsed.keys.retainAll(next.keys)
+        next.forEach { (pkg, pass) ->
+            val seen = localUsed[pkg]
+            if (seen == null || seen.first != pass.expiresAt) { localUsed[pkg] = pass.expiresAt to pass.usedMs; flushedUsed[pkg] = pass.usedMs }
+            else localUsed[pkg] = pass.expiresAt to maxOf(seen.second, pass.usedMs)
+        }
+    }
+
+    private fun livePass(pkg: String, now: Long): PausePass? {
+        val pass = passes[pkg] ?: return null
+        val used = localUsed[pkg]?.takeIf { it.first == pass.expiresAt }?.second ?: pass.usedMs
+        return pass.copy(usedMs = maxOf(used, pass.usedMs))
+    }
+
+    /** Counts foreground time against the pass of the app in front, and keeps the timer in step. Runs about once a second. */
+    private suspend fun passTick() {
+        val now = System.currentTimeMillis()
+        val pkg = foreground
+        val pass = livePass(pkg, now)
+        val awake = getSystemService(PowerManager::class.java).isInteractive &&
+            !getSystemService(KeyguardManager::class.java).isKeyguardLocked && !obstructed
+        if (pass == null || !awake) {
+            if (pass != null && !awake) flushPassUsage(force = true)
+            passTickAt = null; passTickPkg = null; passSuffix = null; hideTimer()
+            return
+        }
+        if (pass.counted) {
+            val delta = if (passTickPkg == pkg) PausePassBudget.usageDelta(passTickAt, now) else 0L
+            if (delta > 0) localUsed[pkg] = pass.expiresAt to (pass.usedMs + delta)
+        }
+        passTickAt = now; passTickPkg = pkg
+        val current = livePass(pkg, now) ?: return
+        flushPassUsage(force = false)
+        if (!current.isActive(now)) {
+            flushPassUsage(force = true)
+            passSuffix = null; hideTimer()
+            val label = runCatching {
+                packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+            }.getOrDefault("this app")
+            yoga.focusRepository.system().showPausePassDone(pkg, label, (current.budgetMs / 60_000L).toInt().coerceAtLeast(1))
+            if (focusPreferences.pauseOutsideLaunches) gateOutsideLaunch(pkg)
+            return
+        }
+        if (!focusPreferences.showPassTimer) { passSuffix = null; hideTimer(); return }
+        val remaining = current.remainingMs(now)
+        val text = PassTimerFormat.text(remaining)
+        passSuffix = text
+        if (pill != null) { hideTimer(); return }
+        showTimer(text, PassTimerFormat.progress(remaining, current.budgetMs),
+            PassTimerFormat.warmth(remaining, current.budgetMs), PassTimerFormat.pulsing(remaining), now)
+    }
+
+    private suspend fun flushPassUsage(force: Boolean) {
+        val now = SystemClock.elapsedRealtime()
+        if (!force && now - passLastFlushAt < 10_000) return
+        passLastFlushAt = now
+        for ((pkg, seen) in localUsed.toMap()) {
+            val delta = seen.second - (flushedUsed[pkg] ?: 0L)
+            if (delta > 0) { flushedUsed[pkg] = seen.second; yoga.focusPrefs.addPassUsage(pkg, delta) }
+        }
+    }
+
+    private fun showTimer(text: String, progress: Float, warmth: Float, pulsing: Boolean, now: Long) {
+        val animated = pulsing && Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f
+        val view = timerView ?: PassTimerView(this, overlayTokens).also { v ->
+            timerView = v
+            windows.addView(v, params(pillY).apply { flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE })
+        }
+        view.show(text, progress, warmth, if (animated) (now % 2_000L) / 2_000f else null)
+    }
+
+    private fun hideTimer() { timerView?.let { runCatching { windows.removeView(it) } }; timerView = null }
 
     private suspend fun gateOutsideLaunch(pkg: String) {
         val now = System.currentTimeMillis()
@@ -640,7 +730,8 @@ class YogaGuardService : AccessibilityService() {
         }
     }
     private fun dp(value: Int) =(value * resources.displayMetrics.density).toInt()
-    private fun showPill(text: String, description: String, calm: Boolean = false, action: (() -> Unit)? = null) {
+    private fun showPill(baseText: String, description: String, calm: Boolean = false, action: (() -> Unit)? = null) {
+        val text = passSuffix?.let { "$baseText \u00b7 $it" } ?: baseText
         pillAction = action
         val view = pill ?: label().also { v ->
             pill = v
@@ -754,7 +845,7 @@ class YogaGuardService : AccessibilityService() {
     private fun hidePill() { flame?.stop(); flame = null; pillAction = null; pill?.let { runCatching { windows.removeView(it) } }; pill = null }
     private fun hideCard() { cardRemoval?.cancel(); cardRemoval = null; card?.let { runCatching { windows.removeView(it) } }; card = null }
     override fun onInterrupt() {
-        generation++; detected = null; hidePill(); hideCard()
+        generation++; detected = null; hidePill(); hideCard(); hideTimer()
         scope.launch {
             urgentGrey = false
             yoga.quietRepository.setUrgentGreyscale(false)
@@ -762,6 +853,7 @@ class YogaGuardService : AccessibilityService() {
         }
     }
     override fun onDestroy() {
+        connected = false
         if (registered) unregisterReceiver(screenReceiver)
         runCatching {
             runBlocking(Dispatchers.IO) {
@@ -769,7 +861,7 @@ class YogaGuardService : AccessibilityService() {
                 UsageNotifications(this@YogaGuardService).cancelUrgentReminders()
             }
         }
-        scope.cancel(); requests.close(); hidePill(); hideCard(); super.onDestroy()
+        scope.cancel(); requests.close(); hidePill(); hideCard(); hideTimer(); super.onDestroy()
     }
 
     private class AndroidNode(private val node: AccessibilityNodeInfo) : NodeView {
@@ -782,6 +874,8 @@ class YogaGuardService : AccessibilityService() {
         override fun recycle() = recycle(node)
     }
     companion object {
+        /** True while the accessibility service is running, so passes can be counted by use. */
+        @Volatile var connected = false
         private fun recycle(node: AccessibilityNodeInfo) { if (Build.VERSION.SDK_INT < 33) { @Suppress("DEPRECATION") node.recycle() } }
         fun isEnabled(context: Context): Boolean {
             val target = ComponentName(context, YogaGuardService::class.java)

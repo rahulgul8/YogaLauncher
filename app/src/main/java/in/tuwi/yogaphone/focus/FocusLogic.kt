@@ -142,6 +142,77 @@ object PausePassGate {
         ResistanceLadder.preselect(lastMinutes ?: legacyMinutes, choices)
 }
 
+/**
+ * A mindful-pause pass. Counted passes are minutes of foreground use (minimise and come back, the rest is
+ * still there) with an outer cap; wall-clock passes are the old behaviour, used when nothing can count use.
+ */
+data class PausePass(val budgetMs: Long, val usedMs: Long, val expiresAt: Long, val counted: Boolean) {
+    fun isActive(now: Long): Boolean = now < expiresAt && (!counted || usedMs < budgetMs)
+    fun remainingMs(now: Long): Long {
+        val clock = (expiresAt - now).coerceAtLeast(0)
+        return if (counted) minOf(clock, (budgetMs - usedMs).coerceAtLeast(0)) else clock
+    }
+    fun withUsage(deltaMs: Long): PausePass =
+        if (!counted || deltaMs <= 0) this else copy(usedMs = minOf(budgetMs, usedMs + deltaMs))
+}
+
+object PausePassBudget {
+    private const val MIN_CAP_MS = 60 * 60_000L
+
+    fun grant(minutes: Int, now: Long, counted: Boolean, endOfDay: Long): PausePass {
+        val budget = minutes * 60_000L
+        if (!counted) return PausePass(budget, 0, now + budget, false)
+        val cap = maxOf(minOf(now + maxOf(3 * budget, MIN_CAP_MS), endOfDay), now + budget)
+        return PausePass(budget, 0, cap, true)
+    }
+
+    /** Foreground time to add for one tick; clock jumps and long gaps (the app was not really watched) count as nothing. */
+    fun usageDelta(previousTickAt: Long?, now: Long): Long {
+        val gap = if (previousTickAt == null) 0L else now - previousTickAt
+        return if (gap in 1..MAX_TICK_GAP_MS) gap else 0L
+    }
+    const val MAX_TICK_GAP_MS = 2 * 60_000L
+
+    /** Entries are `pkg|budget|used|expiresAt|C` or, from older versions, `pkg|until` (a wall-clock pass). */
+    fun encode(passes: Map<String, PausePass>): Set<String> = passes.map { (pkg, p) ->
+        "$pkg|${p.budgetMs}|${p.usedMs}|${p.expiresAt}|${if (p.counted) "C" else "W"}"
+    }.toSet()
+
+    fun decode(raw: Set<String>): Map<String, PausePass> = raw.mapNotNull { entry ->
+        val parts = entry.split('|')
+        val pkg = parts.firstOrNull()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+        when (parts.size) {
+            2 -> parts[1].toLongOrNull()?.let { pkg to PausePass(0, 0, it, false) }
+            5 -> {
+                val b = parts[1].toLongOrNull(); val u = parts[2].toLongOrNull(); val e = parts[3].toLongOrNull()
+                if (b == null || u == null || e == null) null else pkg to PausePass(b, u, e, parts[4] == "C")
+            }
+            else -> null
+        }
+    }.toMap()
+
+    fun active(passes: Map<String, PausePass>, now: Long): Map<String, PausePass> = passes.filterValues { it.isActive(now) }
+}
+
+/** What the on-screen time-left timer shows, as pure decisions so they can be tested. */
+object PassTimerFormat {
+    fun text(remainingMs: Long): String {
+        val ms = remainingMs.coerceAtLeast(0)
+        if (ms <= 10_000) return "0:%02d".format((ms + 999) / 1000)
+        if (ms < 60_000) return "${(ms + 999) / 1000} s left"
+        return "${(ms + 59_999) / 60_000} min left"
+    }
+    /** 0 = calm, 1 = fully warm; eases in over the last 20% of the budget. */
+    fun warmth(remainingMs: Long, budgetMs: Long): Float {
+        if (budgetMs <= 0) return 1f
+        val fraction = remainingMs.toFloat() / budgetMs
+        return ((0.2f - fraction) / 0.2f).coerceIn(0f, 1f)
+    }
+    fun pulsing(remainingMs: Long): Boolean = remainingMs in 1..120_000
+    fun progress(remainingMs: Long, budgetMs: Long): Float =
+        if (budgetMs <= 0) 0f else (remainingMs.toFloat() / budgetMs).coerceIn(0f, 1f)
+}
+
 /** Newest first, case-insensitively de-duplicated, capped (default 3). */
 fun updateRecentList(current: List<String>, entry: String, cap: Int = 3): List<String> {
     val clean = entry.trim()

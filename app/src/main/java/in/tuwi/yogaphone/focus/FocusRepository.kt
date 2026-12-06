@@ -264,8 +264,11 @@ class FocusRepository(
 
     suspend fun recordPausePass(packageName: String, label: String, minutes: Int, purpose: String?) {
         val now = now()
-        val until = prefs.recordPausePass(packageName, minutes, purpose, now)
-        system.setPausePassAlarm(packageName, label, minutes, until)
+        val counted = `in`.tuwi.yogaphone.guard.YogaGuardService.connected
+        val pass = prefs.recordPausePass(packageName, minutes, purpose, now, counted)
+        // Counted passes end when the guard service has seen the minutes used; only a clock pass needs the alarm.
+        if (!counted) system.setPausePassAlarm(packageName, label, minutes, pass.expiresAt)
+        else system.cancelAlarm(FocusSystem.ACTION_PAUSE_PASS_END_PREFIX + packageName)
     }
 
     fun system() = system

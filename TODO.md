@@ -175,6 +175,8 @@ These come before section M. Once all of N is merged and checked, release to int
 
 - [~] **L-bypass. Recents bypass.** Merged (Codex, `OutsideLaunchPolicy`, design in docs/plans/recents-bypass.md): an app opened from Recents, a notification or another app now gets the same pause, pass, urgent and break rules as from the drawer (guard service sends Home, then `ACTION_GATE_APP`). 3 s grace after Yoga launches, 10 s between gates. Toggle: Focus settings. Needs the accessibility service on; with it off there is no gate. Phone check left.
 
+- [~] **L-pass. Cumulative pass + time left.** Built by Claude (Codex was at its limit; docs/plans/cumulative-pass.md): a pause pass is minutes of use, not a clock. Minimise at 5 of 15 min and reopen: 10 left, no pause. Outer cap: 3x the minutes (at least 1 h), never past midnight. A timer pill shows the time left over the app (appended to the Shorts/value pill when that shows), drains, warms in the last 20%, pulses in the last 2 min, seconds in the last 10 s; toggle in Focus settings. Counting needs the accessibility service; without it the pass is a clock as before. When the minutes are spent: notification, and the pause again if "Pause apps opened elsewhere" is on. Phone check left.
+
 ## M. Emotional gaps: complete before launch (22 Nov 2026)
 
 Why: [docs/research/emotional-gap-analysis.md](docs/research/emotional-gap-analysis.md). Yoga is strong at the craving moment and weak before and after it. Grades (C1–C4) set who builds each item; see the global delegation rules.
