@@ -2,7 +2,8 @@ package `in`.tuwi.yogaphone.guard
 
 import java.time.LocalDate
 
-enum class GuardStyle { BURNING, GENTLE }
+enum class GuardStyle { SIMPLE, FIRE_HEAD, MONEY_BURNING, HEARTBEAT, BRAIN_MELT }
+enum class CounterSound { OFF, SUBTLE, FULL }
 enum class StartCounting { AFTER_LIMIT, FROM_FIRST_MINUTE }
 enum class GuardSurface { YOUTUBE, INSTAGRAM, BROWSER_YOUTUBE, BROWSER_INSTAGRAM, WHATSAPP_STATUS }
 fun GuardSurface.family(): Set<GuardSurface> = when (this) {
@@ -21,7 +22,8 @@ fun GuardPreferences.passExpiry(surface: GuardSurface): Long = surface.family().
 data class SurfaceSettings(val enabled: Boolean = false, val allowanceMinutes: Int = 0, val lastAllowanceMinutes: Int = 10)
 data class GuardPreferences(
     val liveIndicator: Boolean = false,
-    val style: GuardStyle = GuardStyle.BURNING,
+    val style: GuardStyle = GuardStyle.FIRE_HEAD,
+    val sound: CounterSound = CounterSound.OFF,
     val startCounting: StartCounting = StartCounting.FROM_FIRST_MINUTE,
     val positionY: Int = 80,
     val surfaces: Map<GuardSurface, SurfaceSettings> = emptyMap(),

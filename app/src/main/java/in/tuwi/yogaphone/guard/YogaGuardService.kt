@@ -501,7 +501,7 @@ class YogaGuardService : AccessibilityService() {
         }
         val formatted = BurnMeter.format(amount, usage.hourlyAmount(), usage.currency)
         val currencyName = if (usage.currency == "INR") "rupees" else runCatching { Currency.getInstance(usage.currency).displayName }.getOrDefault(usage.currency)
-        val valueText = if (preferences.style == GuardStyle.BURNING) "$formatted burning" else "$formatted of time past your limit"
+        val valueText = if (preferences.style != GuardStyle.SIMPLE) "$formatted burning" else "$formatted of time past your limit"
         showPill(listOfNotNull(shortsText, valueText).joinToString(" \u00b7 "),
             (if (shortsText != null) "$shortsTotal short videos watched today. " else "") +
                 "Time value past your limit, ${amount.setScale(BurnMeter.fractionDigits(usage.hourlyAmount(), usage.currency), java.math.RoundingMode.HALF_UP)} $currencyName. Illustrative, not money spent.",
@@ -631,7 +631,7 @@ class YogaGuardService : AccessibilityService() {
             view.compoundDrawablePadding = dp(6)
         }
         view.setCompoundDrawables(drawable, null, null, null)
-        view.text = if (collapsed) { if (calm) "Learning" else "" } else if (!calm && preferences.style == GuardStyle.BURNING) {
+        view.text = if (collapsed) { if (calm) "Learning" else "" } else if (!calm && preferences.style != GuardStyle.SIMPLE) {
             SpannableString(text).apply {
                 val start = text.lastIndexOf(" \u00b7 ").let { if (it < 0) 0 else it + 3 }
                 val end = text.lastIndexOf(" burning").let { if (it < start) text.length else it }
@@ -639,7 +639,7 @@ class YogaGuardService : AccessibilityService() {
             }
         } else text
         view.contentDescription = description + if (action != null) " Tap to open. Drag to move." else if (collapsed) " Tap to expand." else " Tap to collapse. Drag to move."
-        val animate = showFlame && preferences.style == GuardStyle.BURNING &&
+        val animate = showFlame && preferences.style != GuardStyle.SIMPLE &&
             Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f
         if (animate) drawable?.start() else drawable?.stop()
         if (!showFlame) { flame?.stop(); flame = null }
