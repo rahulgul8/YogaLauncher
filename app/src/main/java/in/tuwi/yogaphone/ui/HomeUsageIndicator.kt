@@ -26,6 +26,8 @@ import java.time.LocalDate
 
 data class HomeUsageNumbers(
     val todayMinutes: Int,
+    val totalMinutes: Int,
+    val unlocks: Int?,
     val allowanceMinutes: Int?,
     val over: Boolean,
     val excessMinutes: Int,
@@ -38,6 +40,8 @@ fun homeUsageNumbers(snapshot: UsageSnapshot, rules: List<UsageRuleEntity>, toda
         .sumOf { it.foregroundMinutes }.toInt()
     val todayMinutes = if (allowance != null) snapshot.evaluation.overall?.used?.toInt() ?: eligibleToday else eligibleToday
     val allowanceMinutes = allowance?.dailyAllowanceMinutes
+    val totalMinutes = snapshot.today.filterNot { it.packageName in snapshot.excludedPackages }
+        .sumOf { it.foregroundMinutes }.toInt()
     val week = (6L downTo 0L).map { offset ->
         val date = today.minusDays(offset).toString()
         if (date !in snapshot.knownDays && snapshot.week.none { it.date == date }) null
@@ -45,7 +49,7 @@ fun homeUsageNumbers(snapshot: UsageSnapshot, rules: List<UsageRuleEntity>, toda
             .sumOf { it.foregroundMinutes }.toInt()
     }
     val excess = allowanceMinutes?.let { (todayMinutes - it).coerceAtLeast(0) } ?: 0
-    return HomeUsageNumbers(todayMinutes, allowanceMinutes, excess > 0, excess, week)
+    return HomeUsageNumbers(todayMinutes, totalMinutes, snapshot.unlocksToday, allowanceMinutes, excess > 0, excess, week)
 }
 
 internal fun usageMinutesLabel(minutes: Int): String = when {
@@ -55,8 +59,21 @@ internal fun usageMinutesLabel(minutes: Int): String = when {
 }
 
 internal fun HomeUsageNumbers.accessibilityLabel(): String = buildString {
-    append(usageMinutesLabel(todayMinutes)).append(" used today")
+    append(usageMinutesLabel(todayMinutes)).append(" distracting use today")
     allowanceMinutes?.let { append(" of ").append(usageMinutesLabel(it)) }
+    append(", ").append(usageMinutesLabel(totalMinutes)).append(" total screen time today")
+    unlocks?.let { append(", $it ").append(if (it == 1) "unlock" else "unlocks") }
+}
+
+private fun HomeUsageNumbers.secondaryLabel(): String = buildString {
+    append(usageMinutesLabel(totalMinutes)).append(" screen")
+    unlocks?.let { append(" Â· $it ").append(if (it == 1) "unlock" else "unlocks") }
+}
+
+@Composable
+private fun HomeUsageSecondary(numbers: HomeUsageNumbers, modifier: Modifier = Modifier) {
+    Text(numbers.secondaryLabel(), style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "lnum, tnum"),
+        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
 }
 
 @Composable
@@ -111,6 +128,7 @@ fun HomeUsageLine(numbers: HomeUsageNumbers) {
         numbers.allowanceMinutes?.let {
             YogaProgress(numbers.todayMinutes.toFloat() / it.coerceAtLeast(1), Modifier.padding(top = 6.dp), numbers.over)
         }
+        HomeUsageSecondary(numbers, Modifier.padding(top = 6.dp))
     }
 }
 
@@ -123,6 +141,7 @@ fun HomeUsageNumber(numbers: HomeUsageNumbers) {
             Text("of ${usageMinutesLabel(it)}", style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "lnum, tnum"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        HomeUsageSecondary(numbers, Modifier.padding(top = 4.dp))
     }
 }
 
@@ -130,18 +149,21 @@ fun HomeUsageNumber(numbers: HomeUsageNumbers) {
 fun HomeUsageRing(numbers: HomeUsageNumbers) {
     val track = MaterialTheme.colorScheme.outlineVariant
     val fill = if (numbers.over) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
-    Box(Modifier.size(56.dp).semantics { contentDescription = numbers.accessibilityLabel() }, contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val stroke = 2.dp.toPx()
-            val inset = stroke / 2
-            drawArc(track, -90f, 360f, false, Offset(inset, inset), Size(size.width - stroke, size.height - stroke), style = Stroke(stroke))
-            numbers.allowanceMinutes?.let {
-                drawArc(fill, -90f, 360f * (numbers.todayMinutes.toFloat() / it.coerceAtLeast(1)).coerceIn(0f, 1f), false,
-                    Offset(inset, inset), Size(size.width - stroke, size.height - stroke), style = Stroke(stroke, cap = StrokeCap.Round))
+    Column(Modifier.semantics { contentDescription = numbers.accessibilityLabel() }) {
+        Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) {
+                val stroke = 2.dp.toPx()
+                val inset = stroke / 2
+                drawArc(track, -90f, 360f, false, Offset(inset, inset), Size(size.width - stroke, size.height - stroke), style = Stroke(stroke))
+                numbers.allowanceMinutes?.let {
+                    drawArc(fill, -90f, 360f * (numbers.todayMinutes.toFloat() / it.coerceAtLeast(1)).coerceIn(0f, 1f), false,
+                        Offset(inset, inset), Size(size.width - stroke, size.height - stroke), style = Stroke(stroke, cap = StrokeCap.Round))
+                }
             }
+            Text(usageMinutesLabel(numbers.todayMinutes), style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "lnum, tnum"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text(usageMinutesLabel(numbers.todayMinutes), style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "lnum, tnum"),
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        HomeUsageSecondary(numbers, Modifier.padding(top = 4.dp))
     }
 }
 
@@ -169,5 +191,6 @@ fun HomeUsageWeek(numbers: HomeUsageNumbers) {
         }
         Text("${usageMinutesLabel(numbers.todayMinutes)} today", style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "lnum, tnum"),
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+        HomeUsageSecondary(numbers, Modifier.padding(top = 4.dp))
     }
 }

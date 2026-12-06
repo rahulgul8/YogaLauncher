@@ -43,6 +43,9 @@ fun UsageSettingsScreen(state: UsageUiState, viewModel: UsageViewModel, onBack: 
         denied = !granted; viewModel.preferences { it.copy(reminders = granted) }
     }
     val total = state.rules.firstOrNull { it.scope == "TOTAL" }
+    val activeDefaultExclusions = state.snapshot.defaultExcludedPackages
+        .filter { it in state.snapshot.excludedPackages && state.snapshot.appLabels[it] != null }
+        .sortedBy { state.snapshot.appLabels[it] }
     YogaScreen("Usage rules", onBack) {
         item { UsageAccessCard() }
         item { YogaTextButton("Open usage dashboard", onDashboard, Modifier.padding(horizontal = TextButtonInset)) }
@@ -56,6 +59,18 @@ fun UsageSettingsScreen(state: UsageUiState, viewModel: UsageViewModel, onBack: 
                 state.preferences.counts == option, onClick = { viewModel.preferences { it.copy(counts = option) } })
         }
         item { YogaNote("Essential apps never count towards total or app allowances.") }
+        if (activeDefaultExclusions.isNotEmpty()) {
+            item { YogaSection("Excluded by default") }
+            items(activeDefaultExclusions, key = { "default-exclusion:$it" }) { packageName ->
+                YogaRow(
+                    state.apps.firstOrNull { it.appPackage == packageName }?.displayLabel
+                        ?: state.snapshot.appLabels[packageName]
+                        ?: packageName,
+                    summary = "Clock and alarm time is left out of usage totals",
+                    trailing = { YogaTextButton("Count again", { viewModel.countAgain(packageName) }, muted = true) },
+                )
+            }
+        }
         item { YogaSection("Warning threshold") }
         items(listOf(0, 70, 80, 90)) { percent ->
             YogaRadioRow(if (percent == 0) "Off (over-limit reminders only)" else "$percent%",

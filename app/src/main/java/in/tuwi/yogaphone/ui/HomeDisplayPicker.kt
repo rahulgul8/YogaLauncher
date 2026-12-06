@@ -19,6 +19,8 @@ fun homeDisplayStyleLabel(style: HomeDisplayStyle): String = style.name.lowercas
 
 private val sampleHomeUsageNumbers = HomeUsageNumbers(
     todayMinutes = 72,
+    totalMinutes = 130,
+    unlocks = 34,
     allowanceMinutes = 90,
     over = false,
     excessMinutes = 0,

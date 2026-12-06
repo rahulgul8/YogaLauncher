@@ -29,6 +29,28 @@ import java.time.LocalDate
 
 private fun minutesLabel(minutes: Long): String = if (minutes >= 60) "${minutes / 60} h ${minutes % 60} m" else "$minutes min"
 
+data class CategoryUsage(
+    val id: String?,
+    val name: String,
+    val minutes: Long,
+    val apps: List<Pair<String, Long>>,
+)
+
+fun categoryBreakdown(
+    rows: List<UsageAggregateEntity>,
+    categoryOf: Map<String, String>,
+    names: Map<String, String>,
+): List<CategoryUsage> = rows.groupBy { categoryOf[it.packageName] }
+    .map { (id, values) ->
+        val apps = values.groupBy { it.packageName }
+            .map { (pkg, appRows) -> pkg to appRows.sumOf { it.foregroundMinutes } }
+            .filter { it.second > 0 }
+            .sortedWith(compareByDescending<Pair<String, Long>> { it.second }.thenBy { it.first })
+        CategoryUsage(id, id?.let { names[it] } ?: "Other", apps.sumOf { it.second }, apps)
+    }
+    .filter { it.minutes > 0 }
+    .sortedWith(compareByDescending<CategoryUsage> { it.minutes }.thenBy { it.name })
+
 /**
  * Usage details (L-F4). Day view: one day with an hourly chart, stepping back through the week. Week view: one bar
  * per day; tapping a bar narrows everything below to that day. Both list apps, finished goals and unlocks.
@@ -49,6 +71,7 @@ fun UsageDashboardScreen(state: UsageUiState, viewModel: UsageViewModel, onBack:
     var hourPick by remember(day) { mutableStateOf<Int?>(null) }
     var selected by remember { mutableStateOf<AppModel?>(null) }
     var details by remember(openDetails) { mutableStateOf(openDetails) }
+    var expandedCategory by remember { mutableStateOf<String?>(null) }
     val access = LocalProAccess.current
     val p = state.preferences
     val allowance = state.rules.firstOrNull { it.scope == "TOTAL" && it.enabled }
@@ -283,13 +306,24 @@ fun UsageDashboardScreen(state: UsageUiState, viewModel: UsageViewModel, onBack:
                     YogaNote("Counts only time past your daily allowance. $TIME_VALUE_EXPLANATION")
                     YogaTextButton("How this is calculated", { details = true }, Modifier.padding(horizontal = TextButtonInset), muted = true)
                 }
-                val categories = rows.groupBy { s.categoryOf[it.packageName] }
-                    .map { (id, values) -> (categoryNames[id] ?: "Other") to values.sumOf { it.foregroundMinutes } }
-                    .filter { it.second > 0 }.sortedByDescending { it.second }
+                val categories = categoryBreakdown(rows, s.categoryOf, categoryNames)
                 if (categories.isNotEmpty()) {
                     item(key = "categories-title") { YogaSection("Categories") }
-                    items(categories, key = { "category:${it.first}" }) { (name, minutes) -> YogaRow(name,
-                        trailing = { Text(minutesLabel(minutes), style = MaterialTheme.typography.bodyMedium, color = muted) }) }
+                    categories.forEach { category ->
+                        val categoryKey = category.id ?: "__other__"
+                        item(key = "category:$categoryKey") {
+                            YogaRow(category.name, summary = "${category.apps.size} ${if (category.apps.size == 1) "app" else "apps"}",
+                                onClick = { expandedCategory = if (expandedCategory == categoryKey) null else categoryKey },
+                                trailing = { Text(minutesLabel(category.minutes), style = MaterialTheme.typography.bodyMedium, color = muted) })
+                        }
+                        if (expandedCategory == categoryKey) {
+                            items(category.apps, key = { "category-app:$categoryKey:${it.first}" }) { (pkg, minutes) ->
+                                val label = state.apps.firstOrNull { it.appPackage == pkg }?.displayLabel ?: s.appLabels[pkg] ?: "App"
+                                YogaRow(label, modifier = Modifier.padding(start = 16.dp),
+                                    trailing = { Text(minutesLabel(minutes), style = MaterialTheme.typography.bodyMedium, color = muted) })
+                            }
+                        }
+                    }
                 }
                 if (byApp.isEmpty()) item(key = "apps-empty") { YogaNote("No foreground app time was recorded in this period.") }
                 val (countedApps, otherApps) = byApp.partition { it.first in countedPackages }
