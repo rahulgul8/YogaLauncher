@@ -159,6 +159,7 @@ Details: [docs/plans/bugs-and-features-2026-11.md](docs/plans/bugs-and-features-
 These come before section M. Once all of N is merged and checked, release to internal testing.
 
 - [x] **1.8 (10) on internal testing, 23 Nov (v1.8-10):** all of N (built and merged, not yet checked on a phone), priority 2. Before the next open-testing review: update the Play Accessibility declaration and video (guard now reads scroll events to count Shorts) and redeploy the privacy policy.
+- [x] **1.9 (11) on internal testing, 6 Dec (v1.9-11):** Recents pause + cumulative pass timer, home usage trio + category drill-down + default exclusions, Yoga wallpaper + lock line + daily intention, animated Shorts counters. Priority 2. Not yet checked on a phone; phone checks are in each section below.
 
 - [~] **N1 Monochrome icons.** Merged (fca11ed, opencode): the app's monochrome layer on Android 13+, otherwise a greyscale icon; per profile; cached; Appearance → App icons; also in onboarding. Phone check left.
 - [~] **N2 Planned breaks.** Merged (ad25baa, Codex; finished by Claude): at least 2 h ahead, up to 4 h, 2 a week free, ending early is free and making a break longer costs resistance, Shorts only if included, home line, a notification 10 min before the end, Usage marks break time. Suggested on Time's up, the pause after the 3rd resist, the block card (strict mode only, so Watch anyway stays) and Friday evenings (I25). DB version 9 with a migration. Phone check left, including an upgrade from 1.7 (database 8 to 9).
