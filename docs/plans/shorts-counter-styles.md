@@ -40,3 +40,7 @@ Picker (five options, small animated preview each via the drawable in an Android
 ./gradlew assembleRelease
 ```
 No emulator (founder checks on a phone). Add a TODO.md entry "Shorts counter styles" with phone-check steps (each style animates; count rolls up and flares; cards at 10/25/50 once; sound off by default, plays only when allowed; animations off → static; picker in onboarding and settings). Commit on your own branch.
+
+## Update 6 Dec: approved art and split
+The founder approved the look in `docs/plans/shorts-counter-styles-preview.html` (canvas drawing; port it to `android.graphics.Canvas`, same paths, gradients, particles; fire head = the plain-eyes version in that file; money = burning pile that shrinks, smoke grows with count, refills; brain = folds, drips, puddle; heart as is). The count always shows (badge number; large number on the milestone card).
+Pieces: **A** pure logic and prefs, plus unit tests (`GuardStyle`, `CounterSound`, migration, `speedFactor`, milestone tracker, `shouldPlay`). **B** drawables, badge, cards, sound synthesis, picker UI, service wiring, TODO entry, release build.
