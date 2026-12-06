@@ -103,6 +103,13 @@ fun GuardSettingsScreen(prefs: GuardPrefs, timeValueEnabled: Boolean, onValueOfT
             ProRow("Value, style and start counting", ProFeature.VALUE_OF_TIME, onClick = onValueOfTime)
         }
         item { YogaSection("Shorts, Reels and Status") }
+        item {
+            YogaSection("Shorts counter styles")
+            CounterStylePicker(p.style, p.sound,
+                onStyle = { value -> scope.launch { prefs.update { it.copy(style = value) } } },
+                onSound = { value -> scope.launch { prefs.update { it.copy(sound = value) } } })
+            YogaNote("Sound is off by default and respects silent, vibrate and media-volume settings.")
+        }
         item { ProRow("Learning videos", ProFeature.LEARNING_VIDEOS, "Allow chosen YouTube channels without using allowance", onClick = onLearning) }
         item { YogaNote("Turn on only the surfaces you want Yoga to recognise. Regular videos still work. Browser detection is optional and off by default.") }
         item {

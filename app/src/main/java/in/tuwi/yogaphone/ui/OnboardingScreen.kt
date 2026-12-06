@@ -343,6 +343,10 @@ private fun ColumnScope.PaceStep(pace: Pace, average: Pair<Double, Int>, onPick:
 /** 5 · Feel it: the real pause on a pretend app, so the first real one is familiar. Nothing is recorded. */
 @Composable
 private fun ColumnScope.FeelStep(onDone: () -> Unit) {
+    val context = LocalContext.current
+    val guardPrefs = (context.applicationContext as YogaApplication).guardPrefs
+    val guard by guardPrefs.preferences.collectAsState(initial = GuardPreferences())
+    val scope = rememberCoroutineScope()
     var tried by rememberSaveable { mutableStateOf(false) }
     var outcome by rememberSaveable { mutableStateOf<String?>(null) }
     if (!tried) {
@@ -355,6 +359,11 @@ private fun ColumnScope.FeelStep(onDone: () -> Unit) {
                 Text("Tap to open “Instagram”", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
             }
         }
+        Text("Choose how the Shorts counter feels", style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(horizontal = ScreenMargin, vertical = 8.dp))
+        CounterStylePicker(guard.style, guard.sound,
+            onStyle = { value -> scope.launch { guardPrefs.update { it.copy(style = value) } } },
+            onSound = { value -> scope.launch { guardPrefs.update { it.copy(sound = value) } } })
         outcome?.let { DoneLine(it) }
         return
     }

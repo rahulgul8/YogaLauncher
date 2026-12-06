@@ -227,3 +227,11 @@ Why: [docs/research/emotional-gap-analysis.md](docs/research/emotional-gap-analy
 - [x] 1.6 (8) on internal testing, 12 Nov (v1.6-8): WhatsApp Status block, learning videos, plus 1.5's features. Checked on the moto g31: What's new, Status row and loosen sheet, pause (opens, resisted, pass, time-up notification), Send feedback. Fixed on the phone: empty feedback To field; keyboard covering the pause's first hold.
 - [ ] WhatsApp Status on a phone with WhatsApp: confirm the Status viewer is blocked and chats, calls and in-chat videos are not; check the real view ids (`ShortsDetector.whatsappStatusIds`).
 - [ ] Turn off `svc power stayon` on the founder's phone. Wait until the founder frees up the phone.
+## Shorts counter styles
+
+- [ ] Phone-check all five styles animate and match the approved preview.
+- [ ] Phone-check the badge count rolls up and the icon flares on every increment.
+- [ ] Phone-check milestone cards appear at 10, 25 and 50 once per day, including after a service restart.
+- [ ] Phone-check sound is off by default and plays only when the ringer and media volume allow it.
+- [ ] Phone-check Android animations off shows a static counter frame.
+- [ ] Phone-check the style and Off/Subtle/Full sound picker in onboarding and Guard settings.
