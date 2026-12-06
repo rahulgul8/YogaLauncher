@@ -46,6 +46,8 @@ class UsagePrefs(private val context: Context) {
     private val sent = stringSetPreferencesKey("usage_sent_by_date")
     private val snoozed = stringPreferencesKey("usage_snoozed_date")
     private val accountingVersion = intPreferencesKey("usage_accounting_version")
+    private val excludedPackages = stringSetPreferencesKey("usage_excluded_packages")
+    private val defaultExclusionsApplied = booleanPreferencesKey("usage_default_exclusions_applied")
     val preferences = context.dataStore.data.map { p -> UsagePreferences(
         counts = runCatching { AllowanceCounts.valueOf(p[counts].orEmpty()) }.getOrDefault(AllowanceCounts.DISTRACTING),
         reminders = p[reminders] ?: false, homeStyle = homeDisplayStyle(p[homeStyle], p[home]), warnAtPercent = p[threshold] ?: 80,
@@ -75,4 +77,20 @@ class UsagePrefs(private val context: Context) {
     suspend fun isSnoozed(date: String) = context.dataStore.data.first()[snoozed] == date
     suspend fun accountingVersion(): Int = context.dataStore.data.first()[accountingVersion] ?: 0
     suspend fun markAccountingVersion(version: Int) { context.dataStore.edit { it[accountingVersion] = version } }
+    suspend fun applyDefaultExclusions(defaults: Set<String>): Set<String> {
+        var result = emptySet<String>()
+        context.dataStore.edit { p ->
+            val next = applyDefaultExclusions(
+                UsageExclusionState(p[excludedPackages].orEmpty(), p[defaultExclusionsApplied] ?: false),
+                defaults,
+            )
+            p[excludedPackages] = next.packages
+            p[defaultExclusionsApplied] = next.defaultsApplied
+            result = next.packages
+        }
+        return result
+    }
+    suspend fun countAgain(packageName: String) {
+        context.dataStore.edit { p -> p[excludedPackages] = p[excludedPackages].orEmpty() - packageName }
+    }
 }

@@ -70,7 +70,10 @@ class UsageViewModel(application: Application) : AndroidViewModel(application) {
         }
     /** Opens, the longest stretch and pickups for one day, read live from Android (null without access or data). */
     suspend fun moments(day: java.time.LocalDate): UsageMoments? =
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { AndroidUsageReader(app).readMoments(day) }
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            AndroidUsageReader(app).readMoments(day, excludedPackages = snapshot.value.excludedPackages)
+        }
+    fun countAgain(packageName: String) = viewModelScope.launch { repository.countAgain(packageName); refresh() }
     fun clearHistory() = viewModelScope.launch { repository.clearHistory(); refresh() }
 }
 

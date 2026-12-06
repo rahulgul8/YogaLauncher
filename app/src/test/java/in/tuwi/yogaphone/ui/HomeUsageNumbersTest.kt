@@ -32,6 +32,7 @@ class HomeUsageNumbersTest {
         val numbers = homeUsageNumbers(snapshot, listOf(rule), today)
 
         assertEquals(42, numbers.todayMinutes)
+        assertEquals(12, numbers.totalMinutes)
         assertEquals(90, numbers.allowanceMinutes)
         assertFalse(numbers.over)
         assertEquals(0, numbers.excessMinutes)
@@ -47,6 +48,7 @@ class HomeUsageNumbersTest {
         val numbers = homeUsageNumbers(snapshot, emptyList(), today)
 
         assertEquals(42, numbers.todayMinutes)
+        assertEquals(62, numbers.totalMinutes)
         assertNull(numbers.allowanceMinutes)
         assertFalse(numbers.over)
     }
@@ -95,7 +97,25 @@ class HomeUsageNumbersTest {
         val numbers = homeUsageNumbers(snapshot, emptyList(), today)
 
         assertEquals(30, numbers.todayMinutes)
+        assertEquals(30, numbers.totalMinutes)
         assertEquals(30, numbers.week.last())
+    }
+
+    @Test
+    fun `unlocks and all usage appear in accessibility label`() {
+        val rows = listOf(
+            UsageAggregateEntity(today.toString(), "distracting", 42, true),
+            UsageAggregateEntity(today.toString(), "essential", 20, false),
+        )
+
+        val none = homeUsageNumbers(UsageSnapshot(today = rows), emptyList(), today)
+        val one = homeUsageNumbers(UsageSnapshot(today = rows, unlocksToday = 1), emptyList(), today)
+        val many = homeUsageNumbers(UsageSnapshot(today = rows, unlocksToday = 34), emptyList(), today)
+
+        assertNull(none.unlocks)
+        assertEquals("42 min distracting use today, 1 h 2 m total screen time today", none.accessibilityLabel())
+        assertEquals("42 min distracting use today, 1 h 2 m total screen time today, 1 unlock", one.accessibilityLabel())
+        assertEquals("42 min distracting use today, 1 h 2 m total screen time today, 34 unlocks", many.accessibilityLabel())
     }
 
     @Test

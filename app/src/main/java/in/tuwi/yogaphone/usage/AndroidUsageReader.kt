@@ -31,18 +31,18 @@ object UsageAccess {
 data class DayUsage(val totals: Map<String, Long>, val hours: Map<Int, Map<String, Long>>, val unlocks: Int)
 
 class AndroidUsageReader(private val context: Context) {
-    private fun excludedPackages(): Set<String> {
+    private fun excludedPackages(additional: Set<String> = emptySet()): Set<String> {
         val homes = context.packageManager.queryIntentActivities(
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0
         ).map { it.activityInfo.packageName }
-        return homes.toSet() + context.packageName + NON_USER_PACKAGES
+        return homes.toSet() + context.packageName + NON_USER_PACKAGES + additional
     }
     /** Null means access/data unavailable; it must never be represented as zero usage. */
     fun read(date: LocalDate, now: Long = System.currentTimeMillis()): Map<String, Long>? =
         readDay(date, now)?.totals
 
     /** Per-package totals for the day, plus per-hour per-package totals (hour 0..23, local time). */
-    fun readDay(date: LocalDate, now: Long = System.currentTimeMillis()): DayUsage? {
+    fun readDay(date: LocalDate, now: Long = System.currentTimeMillis(), excludedPackages: Set<String> = emptySet()): DayUsage? {
         if (!UsageAccess.granted(context)) return null
         val zone = ZoneId.systemDefault()
         val start = date.atStartOfDay(zone).toInstant().toEpochMilli()
@@ -74,7 +74,7 @@ class AndroidUsageReader(private val context: Context) {
             // An empty event feed can mean a locked user or expired retention. Preserve prior aggregates.
             if (events.isEmpty()) return null
             val calculator = UsageCalculator(context.packageName)
-            val excluded = excludedPackages()
+            val excluded = excludedPackages(excludedPackages)
             val windows = localHourWindows(date, zone)
             val hours = (0..23).associateWith { hour ->
                 // Repeated DST hours are merged under the same clock-hour label; skipped hours remain empty.
@@ -91,7 +91,7 @@ class AndroidUsageReader(private val context: Context) {
     }
 
     /** Opens, the longest stretch and the first pickup for [date]. Read live: events are kept by Android for about a week. */
-    fun readMoments(date: LocalDate, now: Long = System.currentTimeMillis()): UsageMoments? {
+    fun readMoments(date: LocalDate, now: Long = System.currentTimeMillis(), excludedPackages: Set<String> = emptySet()): UsageMoments? {
         if (!UsageAccess.granted(context)) return null
         val zone = ZoneId.systemDefault()
         val start = date.atStartOfDay(zone).toInstant().toEpochMilli()
@@ -115,7 +115,7 @@ class AndroidUsageReader(private val context: Context) {
                 }
                 if (type != null) events += ForegroundEvent(event.packageName.orEmpty(), event.timeStamp, type, event.className)
             }
-            UsageMoments.from(events, start, end, excludedPackages(), now)
+            UsageMoments.from(events, start, end, excludedPackages(excludedPackages), now)
         }.getOrNull()
     }
 }

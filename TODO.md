@@ -17,6 +17,10 @@ This is the single tracker. The plan with the details is in [docs/plans/feature-
 - [ ] **Roadmap order** in docs/research/feature-roadmap.md.
 - [x] **Learning videos:** merged in d831010 (12 Nov), shipped in 1.6 (8). Phone check of learning itself still open.
 
+## Usage numbers (branch claude/usage-numbers-7a47fb)
+
+- [~] **U1. Home shows distracting time, total screen time and unlocks; categories drill into apps; clock/alarm apps, Yoga and System UI excluded by default (Settings > "Excluded by default", "Count again" undoes).** Built and unit-tested; phone checks left: 4 home styles x 3 looks, category drill-down, Clock excluded from totals on an existing install.
+
 ## Release and Play
 
 - [~] **First Play review of 1.2 (3):** open testing in 178 countries, store listing, and all 12 declarations, Accessibility included. Sent 8 Nov 2026. *Waiting on Google.*

@@ -2,6 +2,8 @@ package `in`.tuwi.yogaphone.usage
 
 import `in`.tuwi.yogaphone.pro.*
 import android.content.Context
+import android.content.Intent
+import android.provider.AlarmClock
 import androidx.room.withTransaction
 import `in`.tuwi.yogaphone.data.db.*
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +26,8 @@ data class UsageSnapshot(
     val countedWeek: List<UsageAggregateEntity>? = null,
     val knownDays: Set<String> = emptySet(),
     val excludedPackages: Set<String> = emptySet(),
+    /** Removable defaults; immutable home/system exclusions are intentionally omitted. */
+    val defaultExcludedPackages: Set<String> = emptySet(),
     val essentialPackages: Set<String> = emptySet(),
     val evaluation: RuleEvaluation = RuleEvaluation(emptyList(), null),
     val categoryOf: Map<String, String> = emptyMap(),
@@ -47,16 +51,20 @@ class UsageRepository(private val context: Context, private val database: YogaDa
 
     private companion object { const val ACCOUNTING_VERSION = 1 }
 
-    private fun excludedPackages(): Set<String> = context.packageManager.queryIntentActivities(
+    private fun systemExcludedPackages(): Set<String> = context.packageManager.queryIntentActivities(
         android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME), 0
     ).map { it.activityInfo.packageName }.toSet() + context.packageName + NON_USER_PACKAGES
+
+    private fun resolvedAlarmPackages(): Set<String> = listOf(AlarmClock.ACTION_SHOW_ALARMS, AlarmClock.ACTION_SET_ALARM)
+        .flatMap { action -> context.packageManager.queryIntentActivities(Intent(action), 0) }
+        .mapTo(mutableSetOf()) { it.activityInfo.packageName }
 
     private fun labelOf(pkg: String): String = runCatching {
         context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(pkg, 0)).toString()
     }.getOrElse { "App" }
 
-    private suspend fun collect(date: LocalDate, p: UsagePreferences): List<UsageAggregateEntity>? {
-        val day = reader.readDay(date) ?: return null
+    private suspend fun collect(date: LocalDate, p: UsagePreferences, excluded: Set<String>): List<UsageAggregateEntity>? {
+        val day = reader.readDay(date, excludedPackages = excluded) ?: return null
         val usage = day.totals
         val hourly = day.hours
         val classifications = usage.keys.associateWith { pkg ->
@@ -86,14 +94,26 @@ class UsageRepository(private val context: Context, private val database: YogaDa
     suspend fun check(archiveYesterday: Boolean = false): UsageSnapshot = withContext(Dispatchers.IO) {
         mutex.withLock {
             val today = LocalDate.now(ZoneId.systemDefault())
+            val systemExcluded = systemExcludedPackages()
+            val defaults = defaultExclusions(resolvedAlarmPackages(), context.packageName)
+            val persistedExcluded = prefs.applyDefaultExclusions(defaults)
+            val excluded = systemExcluded + persistedExcluded
+            val editableDefaults = defaults - systemExcluded
+            val defaultLabels = editableDefaults.mapNotNull { pkg ->
+                runCatching { pkg to context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(pkg, 0)).toString() }
+                    .getOrNull()
+            }.toMap()
             if (!UsageAccess.granted(context)) {
                 UsageNotifications(context).cancelAll()
-                return@withLock UsageSnapshot(date = today)
+                return@withLock UsageSnapshot(date = today, excludedPackages = excluded,
+                    defaultExcludedPackages = editableDefaults, appLabels = defaultLabels)
             }
             val app = context.applicationContext as `in`.tuwi.yogaphone.YogaApplication
             if (!app.insightsRepository.preferences.first().usageTracking) {
                 UsageNotifications(context).cancelAll()
-                return@withLock UsageSnapshot(date = today, access = true, error = "Usage measuring is off in Privacy and data.")
+                return@withLock UsageSnapshot(date = today, access = true, excludedPackages = excluded,
+                    defaultExcludedPackages = editableDefaults, appLabels = defaultLabels,
+                    error = "Usage measuring is off in Privacy and data.")
             }
             val pro = app.proRepository.current()
             val learningAllowed = ProGate.allows(ProFeature.LEARNING_VIDEOS, pro)
@@ -105,13 +125,12 @@ class UsageRepository(private val context: Context, private val database: YogaDa
             if (prefs.accountingVersion() < ACCOUNTING_VERSION) {
                 val knownDates = dao.days(today.minusDays(6).toString(), today.minusDays(1).toString())
                     .mapTo(mutableSetOf()) { LocalDate.parse(it.date) }
-                val complete = usageBackfillDates(today).filter { it in knownDates }.all { date -> collect(date, p) != null }
+                val complete = usageBackfillDates(today).filter { it in knownDates }.all { date -> collect(date, p, excluded) != null }
                 if (complete) prefs.markAccountingVersion(ACCOUNTING_VERSION)
             }
-            if (archiveYesterday) { collect(today.minusDays(1), p); runCatching { app.insightsRepository.prune() } }
-            val rows = collect(today, p)
+            if (archiveYesterday) { collect(today.minusDays(1), p, excluded); runCatching { app.insightsRepository.prune() } }
+            val rows = collect(today, p, excluded)
             val weekStart = today.minusDays(6).toString()
-            val excluded = excludedPackages()
             val week = dao.aggregates(weekStart, today.toString()).filterNot { it.packageName in excluded }
             val visibleRows = rows.orEmpty().filterNot { it.packageName in excluded }
             val countedWeek = applyLearningExemption(week, learningTotals, learningAllowed)
@@ -142,7 +161,7 @@ class UsageRepository(private val context: Context, private val database: YogaDa
             else if (rows != null) UsageNotifications(context).check(today.toString(), evaluation, p, prefs)
             else UsageNotifications(context).cancelOngoing()
             val unlocksToday = dao.days(today.toString(), today.toString()).firstOrNull()?.unlocks
-            val labels = week.map { it.packageName }.toSet().associateWith(::labelOf)
+            val labels = week.map { it.packageName }.toSet().associateWith(::labelOf) + defaultLabels
             val learningToday = learningTotals["$today|${LearningDetector.YOUTUBE_PACKAGE}"] ?: 0L
             val learningWeek = learningTotals.filterKeys { key -> key.substringBefore('|') in weekStart..today.toString() }.values.sum()
             UsageSnapshot(
@@ -155,6 +174,7 @@ class UsageRepository(private val context: Context, private val database: YogaDa
                 countedWeek = countedWeek,
                 knownDays = known,
                 excludedPackages = excluded,
+                defaultExcludedPackages = editableDefaults,
                 essentialPackages = essential,
                 evaluation = evaluation,
                 categoryOf = categoryOf,
@@ -195,6 +215,7 @@ class UsageRepository(private val context: Context, private val database: YogaDa
         val old = database.appEntryDao().get(packageName) ?: AppEntryEntity(packageName)
         database.appEntryDao().upsert(old.copy(isEssential = essential, isDistracting = distracting && !essential, userClassified = true))
     }
+    suspend fun countAgain(packageName: String) = prefs.countAgain(packageName)
     suspend fun clearHistory() = mutex.withLock {
         database.withTransaction { dao.clearHistory(); dao.clearDays(); dao.clearAllHours() }
         (context.applicationContext as `in`.tuwi.yogaphone.YogaApplication).learningPrefs.clearHistory()
