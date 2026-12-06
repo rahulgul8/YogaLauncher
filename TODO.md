@@ -230,7 +230,7 @@ Why: [docs/research/emotional-gap-analysis.md](docs/research/emotional-gap-analy
 
 ## Yoga wallpaper and lock-screen line (openspec/changes/add-lock-and-wallpaper)
 
-- [~] **W1** Yoga wallpaper (home + lock, opt-in), lock-screen line (intention, morning note, date; allowance left opt-in), daily intention with recent chips. Delegated to Codex; merge after `testDebugUnitTest` and `assembleRelease` pass.
+- [~] **W1** Yoga wallpaper (home + lock, opt-in), lock-screen line, daily intention with recent chips: implemented by Claude (Codex hit its limit); testDebugUnitTest and assembleRelease pass; phone checks below open.
 - [ ] Phone check, W1 (real phone, no emulator): turn on Yoga wallpaper from the card and read the "replaces your wallpaper, can't be restored" wording; home, an app switch and Recents show no colour flash.
 - [ ] Phone check, W1: switch look (Obsidian, Stone, Sage) and light/dark; home and lock wallpapers follow once.
 - [ ] Phone check, W1: set an intention on home (chips show the last 3, newest first); lock screen shows it below the clock; next day it falls back to the morning note, then the date.

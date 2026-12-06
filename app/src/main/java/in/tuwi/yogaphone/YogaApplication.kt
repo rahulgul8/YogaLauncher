@@ -1,6 +1,11 @@
 package `in`.tuwi.yogaphone
 
 import android.app.Application
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import `in`.tuwi.yogaphone.data.AppRepository
 import `in`.tuwi.yogaphone.data.Prefs
 import `in`.tuwi.yogaphone.data.db.YogaDatabase
@@ -26,7 +31,22 @@ class YogaApplication : Application() {
     val usagePrefs by lazy { UsagePrefs(this) }
     val usageRepository by lazy { UsageRepository(this, database, usagePrefs) }
     val urgentAccessRepository by lazy { UrgentAccessRepository(this) }
-    override fun onCreate() { super.onCreate(); YogaCrashHandler.install(filesDir); proRepository; UsageWorker.schedule(this) }
+    val wallpaperPrefs by lazy { `in`.tuwi.yogaphone.wallpaper.WallpaperPrefs(this) }
+    val wallpaperController by lazy { `in`.tuwi.yogaphone.wallpaper.WallpaperController(this) }
+    override fun onCreate() {
+        super.onCreate(); YogaCrashHandler.install(filesDir); proRepository; UsageWorker.schedule(this)
+        `in`.tuwi.yogaphone.wallpaper.WallpaperController.schedule(this)
+        // A new look or light/dark choice re-renders the wallpaper once; unchanged lines are skipped by the controller.
+        kotlinx.coroutines.MainScope().launch {
+            combine(prefs.userPreferences.map { it.palette to it.themeMode }, proRepository.state) { look, pro -> look to pro.entitlement }
+                .distinctUntilChanged().drop(1).collect { `in`.tuwi.yogaphone.wallpaper.WallpaperController.refreshSoon(this@YogaApplication) }
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        `in`.tuwi.yogaphone.wallpaper.WallpaperController.refreshSoon(this)
+    }
     val prefs by lazy { Prefs(this) }
     val database by lazy { YogaDatabase.create(this) }
     val appRepository by lazy { AppRepository(this, database, prefs) }

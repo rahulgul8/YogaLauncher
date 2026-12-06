@@ -66,6 +66,7 @@ fun AppearanceSettingsScreen(
             }
         }
         item { YogaNote("Greyscale turns colour off everywhere in Yoga. It also switches on by itself past your limit or at bedtime, if you set that up.") }
+        item { WallpaperSettings() }
         item { YogaSection("App icon") }
         item {
             val context = androidx.compose.ui.platform.LocalContext.current
