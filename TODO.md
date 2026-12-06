@@ -235,3 +235,12 @@ Why: [docs/research/emotional-gap-analysis.md](docs/research/emotional-gap-analy
 - [x] 1.6 (8) on internal testing, 12 Nov (v1.6-8): WhatsApp Status block, learning videos, plus 1.5's features. Checked on the moto g31: What's new, Status row and loosen sheet, pause (opens, resisted, pass, time-up notification), Send feedback. Fixed on the phone: empty feedback To field; keyboard covering the pause's first hold.
 - [ ] WhatsApp Status on a phone with WhatsApp: confirm the Status viewer is blocked and chats, calls and in-chat videos are not; check the real view ids (`ShortsDetector.whatsappStatusIds`).
 - [ ] Turn off `svc power stayon` on the founder's phone. Wait until the founder frees up the phone.
+
+## Yoga wallpaper and lock-screen line (openspec/changes/add-lock-and-wallpaper)
+
+- [~] **W1** Yoga wallpaper (home + lock, opt-in), lock-screen line, daily intention with recent chips: implemented by Claude (Codex hit its limit); testDebugUnitTest and assembleRelease pass; phone checks below open.
+- [ ] Phone check, W1 (real phone, no emulator): turn on Yoga wallpaper from the card and read the "replaces your wallpaper, can't be restored" wording; home, an app switch and Recents show no colour flash.
+- [ ] Phone check, W1: switch look (Obsidian, Stone, Sage) and light/dark; home and lock wallpapers follow once.
+- [ ] Phone check, W1: set an intention on home (chips show the last 3, newest first); lock screen shows it below the clock; next day it falls back to the morning note, then the date.
+- [ ] Phone check, W1: allowance left is off by default; turning it on adds "· N min left" and nothing else leaks.
+- [ ] Phone check, W1: turn the feature off and set another default home: Yoga stops touching the wallpaper. If the lock flag is ignored by the phone, the explanation shows.
