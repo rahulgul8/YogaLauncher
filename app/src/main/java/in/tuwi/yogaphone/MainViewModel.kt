@@ -102,6 +102,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val workApps: StateFlow<List<AppModel>> = repository.workApps.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     fun launchApp(appModel: AppModel, searchTerm: String = "") {
         if (searchTerm.isNotBlank()) launch { prefs.recordRecentSearch(searchTerm) }
+        `in`.tuwi.yogaphone.guard.LaunchLedger.recordYogaLaunch(appModel.appPackage)
         launchApp(getApplication(), appModel)
     }
 

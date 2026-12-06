@@ -75,8 +75,9 @@ fun FocusSettingsScreen(state: FocusUiState, apps: List<AppModel>, viewModel: Fo
             YogaSlider(prefs.delaySeconds.toFloat(), { viewModel.setDelaySeconds(it.toInt()) },
                 Modifier.padding(horizontal = ScreenMargin), valueRange = 2f..10f, steps = 7)
             YogaNote("Each time, choose a 5, 10 or 15 minute pass.")
-            YogaNote("Apps opened from notifications or other apps skip this pause.")
         }
+        item { YogaSwitchRow("Pause apps opened elsewhere", prefs.pauseOutsideLaunches, viewModel::setPauseOutsideLaunches,
+            summary = "Also pause opens from Recents, notifications and other apps. Needs Yoga's accessibility service; unavailable in builds without it.") }
         if (!access.allows(ProFeature.FOCUS)) {
             item { ProRow("Focus schedules, timebox and Do Not Disturb", ProFeature.FOCUS, "Your saved settings resume with Pro", access.open) }
         } else {
