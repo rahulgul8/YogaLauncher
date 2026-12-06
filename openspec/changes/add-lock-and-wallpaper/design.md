@@ -103,8 +103,15 @@ choice to pin one.
   (existing tokens meet it).
 - Pro gating: non-Pro always renders Obsidian, matching the rest of the app.
 
-## Open questions (for the founder)
+## Decisions (founder, 2026-12-06)
 
-1. Replace the user's own wallpaper (option 2) or keep their photo and only scrim it (option 1)?
-2. What belongs on the lock screen: date only, the morning note, a daily intention (new feature), or allowance left?
-3. Is the lock-screen notification (B2) wanted, or is the wallpaper line enough?
+1. Option 2: Yoga sets a palette wallpaper for home and lock, opt-in; the opt-in says the old wallpaper cannot be
+   restored on Android 15+. Option 1 stays deferred.
+2. Lock-screen lines: date and morning note (default on); a new daily intention (one line, set each morning, last 3
+   shown as tap-to-fill chips, newest first, de-duplicated, on device, following Consistor's `RecentTextChips`);
+   allowance left (opt-in, default off).
+3. No B2 notification for now. B3 stays parked.
+
+Consequences: B2 is removed from the specs and tasks. Line choice: the renderer shows the intention if one was set
+today, else the morning note headline if one exists, else the date; allowance left, when on, is appended after that
+line as a second short phrase (`"· 42 min left"`), not a separate source.

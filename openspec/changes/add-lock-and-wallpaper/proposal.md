@@ -13,17 +13,18 @@ notification, or (Android 16+) a lock screen widget.
 
 ## What Changes
 
-Two independent parts, each approved or rejected on its own. See `design.md` for the options, ranking and trade-offs.
+Decided by the founder (see `design.md`, "Decisions"):
 
-- **Part A, wallpaper (recommended: option 2, "Yoga wallpaper")**: render a plain bitmap from the active palette and
-  brightness and set it with `WallpaperManager.setBitmap(..., FLAG_SYSTEM | FLAG_LOCK)`, re-rendered by a worker when
-  the look, light/dark mode or a dynamic setting changes. Opt-in. A "restore my old wallpaper" button is not
-  possible on Android 15+ (no read access), so the opt-in says the old wallpaper is replaced.
-- **Part B, lock screen (recommended: B1 then B2)**: B1 puts one line on the lock-screen wallpaper (today's date, the
-  intention or the morning note, the allowance left) rendered by the same worker; B2 is an optional low-priority
-  lock-screen-visible notification with privacy-safe public text. B3 (Android 16+ lock screen widget) is parked.
+- **Part A, wallpaper: option 2.** Opt-in "Yoga wallpaper": a bitmap from the active palette and brightness is set with
+  `WallpaperManager.setBitmap(..., FLAG_SYSTEM)` and `FLAG_LOCK`, re-rendered by a worker when the look or light/dark
+  mode changes. The opt-in says the current wallpaper is replaced and cannot be restored by Yoga on Android 15+ (no read
+  access). Option 1 (transparent window with a scrim) stays deferred.
+- **Part B, lock screen: wallpaper line only.** One line is drawn on the lock wallpaper. Sources: the date and the
+  morning note (on by default), a new **daily intention** (one line the person sets each morning, with their last 3
+  intentions offered as tap-to-fill chips), and **allowance left** (opt-in, off by default because it shows habits).
+  No lock-screen notification (B2) for now; the Android 16+ lock screen widget (B3) stays parked.
 - Add the `SET_WALLPAPER` permission (normal, install-time, no prompt).
-- Add a Settings -> Appearance -> "Wallpaper" section and an onboarding-free introduction card.
+- Add Appearance -> "Wallpaper and lock screen" settings, an introduction card, and the intention input on home.
 
 ## Impact
 

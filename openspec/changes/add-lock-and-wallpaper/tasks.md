@@ -9,11 +9,12 @@
 - [ ] 2.4 Appearance settings section and a feature introduction card with the replace warning.
 - [ ] 2.5 Trigger re-render on look and brightness change.
 
-## 3. Part B: lock screen
-- [ ] 3.1 Lock-line sources (date, morning note, allowance) and the pin-a-source setting.
-- [ ] 3.2 Intention source, only if the founder wants a daily intention (new one-line input on home).
-- [ ] 3.3 Optional notification with a public version; channel with low importance.
+## 3. Part B: lock screen line
+- [ ] 3.1 Line selection (intention, else morning note, else date; optional allowance suffix) as a pure function with tests.
+- [ ] 3.2 Daily intention: Prefs keys (today's text and date, last 3 recents), input on home, chips (copy the Consistor `RecentTextChips` pattern: newest first, de-duplicated).
+- [ ] 3.3 Settings: lock-screen line switch (default on once Yoga wallpaper is on), allowance left switch (default off).
 - [ ] 3.4 Detect an ignored lock flag and show the explanation.
+- [ ] 3.5 No lock-screen notification (B2 is out of scope).
 
 ## 4. Validation
 - [ ] 4.1 Unit tests: renderer colours per look and brightness, line selection, hash skip.
