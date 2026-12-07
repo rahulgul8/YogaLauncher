@@ -30,6 +30,22 @@ This is the single tracker. The plan with the details is in [docs/plans/feature-
 - [ ] **Production release.** Only when the founder asks for production.
 - [ ] **Tink Tonk: Music Puzzle** update is approved and waiting to be published (another app, same account).
 
+## P. Commercial audit priorities (7 Dec 2026)
+
+Audit: [docs/research/commercial-audit-2026-12.md](docs/research/commercial-audit-2026-12.md). Ordered by funnel impact. Stop new decoration (looks, styles, wallpaper) until P1–P5 ship.
+
+- [ ] **P1. Accessibility approval with guard narrowed** (founder + C2). Leave learning videos out of what guard reads, refresh the declaration and video, get approval. Moves: everything.
+- [ ] **P2. Privacy-first funnel analytics** (C2). Aggregate events only: install → onboarding done → guard on → first block → day-7 active → trial recap seen → purchase → cancel reason. Update Data safety and the privacy policy. Also read Play Console funnel reports.
+- [ ] **P3. Reposition the listing and site** (founder + C1). "Turn off Shorts, Reels & Status. Keep YouTube, Instagram & WhatsApp." First screenshot: Shorts blocked inside YouTube. Settle the name (Lenovo YOGA) first.
+- [ ] **P4. Time taken back + end-of-trial recap** (C3). M4 and M6 first; they are the proof and the sale.
+- [ ] **P5. Onboarding in 5 steps** (C3). Your week → turn off Shorts/Reels/Status → allowance (prefilled) → make Yoga your home (optional) → done. Looks and display move to Settings or introductions.
+- [ ] **P6. Re-cut Free/Pro around commitment** (C2). Free: blocking with the way through, launcher, one look light/dark, one allowance, weekly letter (decides D2). Pro: strict mode, blocking schedules, opens-per-day limits, browser/site blocking, focus + DND, quiet notifications, full history.
+- [ ] **P7. Guard health** (C2). A "guard is off" warning on home; re-check view ids on every YouTube/Instagram/WhatsApp update.
+- [ ] **P8. Weekly letter + share card** (M8, C3).
+- [ ] **P9. Pause anywhere with reasons and Instead** (J5 + M10 + M5, C3, after approval).
+- [ ] **P10. Hide from the default experience** (C1): profiles, widgets, extra counter styles, value of time.
+- [ ] **P11. India price test** (founder): ₹499/year, ₹99/month, ₹1,499 lifetime against today's ₹999/₹149/₹2,499, once traffic exists. Also test a Play introductory offer (low first month, then full price); minimalist phone's India price range starts at ₹24.90, which fits an offer like that (see the audit, §13).
+
 ## A. Updates: seamless and automatic (ship in 1.3) [~] merged in 0a5421e; phone check left
 
 - [x] OpenSpec change `add-in-app-updates`, ADR 0013.
