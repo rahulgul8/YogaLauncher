@@ -3,8 +3,11 @@ package `in`.tuwi.yogaphone.ui
 import `in`.tuwi.yogaphone.guard.CounterSound
 import `in`.tuwi.yogaphone.guard.GuardStyle
 
-/** Onboarding v4 (docs/plans/onboarding-v4.md). ALLOWANCE and NUDGES appear only after "Customise" on the pace step. */
-internal enum class Step { HELLO, WHAT_FOR, MIRROR, PACE, ALLOWANCE, NUDGES, FEEL, BREAKS, YOURS, SWITCH_ON, PROMISE }
+/**
+ * Onboarding v5 (TODO P5, commercial audit): your week, turn off the feed, pace, home (optional), promise.
+ * ALLOWANCE and NUDGES appear only after "Customise" on the pace step. Looks and home display live in Settings.
+ */
+internal enum class Step { MIRROR, BLOCKS, PACE, ALLOWANCE, NUDGES, HOME, PROMISE }
 
 internal fun counterStyleName(style: GuardStyle) = when (style) {
     GuardStyle.SIMPLE -> "Simple"
@@ -24,16 +27,16 @@ internal fun onboardingSteps(
     previousVersion: Int,
     replay: Boolean,
     customise: Boolean = false,
-    breaksAvailable: Boolean = false,
+    blocksAvailable: Boolean = true,
 ): List<Step> {
-    // People who finished an earlier walkthrough get only what's new: what the time is for, and the promise.
-    if (previousVersion in 1..3 && !replay) return listOfNotNull(Step.WHAT_FOR, Step.YOURS.takeIf { previousVersion < 3 }, Step.PROMISE)
+    // People who finished an earlier walkthrough get only what's new: turning off the feed, and the promise.
+    if (previousVersion in 1..3 && !replay) return listOfNotNull(Step.BLOCKS.takeIf { blocksAvailable }, Step.PROMISE)
     return buildList {
-        add(Step.HELLO); add(Step.WHAT_FOR); add(Step.MIRROR); add(Step.PACE)
+        add(Step.MIRROR)
+        if (blocksAvailable) add(Step.BLOCKS)
+        add(Step.PACE)
         if (customise) { add(Step.ALLOWANCE); add(Step.NUDGES) }
-        add(Step.FEEL)
-        if (breaksAvailable) add(Step.BREAKS)
-        add(Step.YOURS); add(Step.SWITCH_ON); add(Step.PROMISE)
+        add(Step.HOME); add(Step.PROMISE)
     }
 }
 

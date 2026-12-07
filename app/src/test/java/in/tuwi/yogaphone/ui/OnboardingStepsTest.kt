@@ -7,22 +7,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OnboardingStepsTest {
-    private val full = listOf(Step.HELLO, Step.WHAT_FOR, Step.MIRROR, Step.PACE, Step.FEEL, Step.YOURS, Step.SWITCH_ON, Step.PROMISE)
+    private val full = listOf(Step.MIRROR, Step.BLOCKS, Step.PACE, Step.HOME, Step.PROMISE)
 
-    @Test fun newUserGetsNineScreensLessBreaksUntilTheyExist() {
+    @Test fun newUserGetsFiveScreens() {
         assertEquals(full, onboardingSteps(0, replay = false))
     }
-    @Test fun breaksStepAppearsWhenAvailable() {
-        val steps = onboardingSteps(0, replay = false, breaksAvailable = true)
-        assertEquals(Step.BREAKS, steps[steps.indexOf(Step.FEEL) + 1])
+    @Test fun noBlocksStepWhenGuardCantAct() {
+        assertEquals(listOf(Step.MIRROR, Step.PACE, Step.HOME, Step.PROMISE), onboardingSteps(0, replay = false, blocksAvailable = false))
     }
     @Test fun customiseAddsTheDetailedStepsAfterPace() {
         val steps = onboardingSteps(0, replay = false, customise = true)
-        assertEquals(listOf(Step.PACE, Step.ALLOWANCE, Step.NUDGES, Step.FEEL), steps.subList(3, 7))
+        assertEquals(listOf(Step.PACE, Step.ALLOWANCE, Step.NUDGES, Step.HOME), steps.subList(2, 6))
     }
     @Test fun earlierWalkthroughsGetOnlyWhatsNew() {
-        assertEquals(listOf(Step.WHAT_FOR, Step.PROMISE), onboardingSteps(3, replay = false))
-        assertEquals(listOf(Step.WHAT_FOR, Step.YOURS, Step.PROMISE), onboardingSteps(2, replay = false))
+        assertEquals(listOf(Step.BLOCKS, Step.PROMISE), onboardingSteps(3, replay = false))
+        assertEquals(listOf(Step.PROMISE), onboardingSteps(2, replay = false, blocksAvailable = false))
     }
     @Test fun replayRestoresFullWalkthrough() {
         assertEquals(full, onboardingSteps(3, replay = true))
