@@ -1,24 +1,24 @@
-# Night shop: what's next (handover, 7 Dec 2026, evening)
+# Night shop: what's next (handover, 8 Dec 2026)
 
-State: ADR 0021 is on `main` (8426989). Branch `claude/night-shop-rest-87a75b` adds the picture-in-picture fix, an invoice fix, the YouTube retrain results and 9:09 (ADR 0022, flag off). Unit tests and the debug build pass; that build is installed on the founder's phone. **Not merged yet.** TODO section S has the checklist.
+State (8 Dec 2026): everything is on `main` as 1.10 (12), **not yet published**. S7b, S7c and S7d are fixed; TODO section S has the checklist.
 
 ## Open work
 
-1. **Merge the branch** into `main`.
-2. **Founder phone checks (S7):** reduced motion (animator scale 0), knocks with TalkBack, feed timing at 15 and 60 s by the clock, the Later line, sending an evening share, reading the story, morning weather after 5 days of blocks.
-3. **Founder phone checks (S7b):** leave a Short during a pass. When it ends, "Your 5 minutes are up" should show on home (not seen on the phone yet), also while typing in another app (fixed in code, not seen on the phone).
-4. **S7c, guard shutdown hang:** `YogaGuardService.onDestroy` blocks the main thread with `runBlocking` (`setUrgentGreyscale(false)`, `cancelUrgentReminders()`) and Android kills Yoga after 20 s. Older than the shop.
-5. **S7d, Shorts counter:** stayed at 0 on YouTube 21.47.483. First check whether `ShortsDetector.fingerprint` returns blank (it reads only `TextView` text under the Shorts container).
-6. **Retrain:** step 5 (a week) and Instagram. Results so far are in `retrain-spike.md`.
-7. **9:09:** stays off until after public release. Deploying the database and adding network code need the founder (ADR 0022).
-8. **Small things seen, not touched:** home "New in 1.9 ·" ends in a stray dot; Guard settings draw under the status bar while the keyboard is open; on "A short pause" the needle line crosses the word "Breathe".
+0. **Publish 1.10 (12) to internal testing.** Play refused it (403, "You must let us know whether your app includes any health features"), most likely because of the new physical activity permission (ADR 0019). The founder updates Play Console → App content → Health apps (activity and fitness). Then: `./gradlew.bat :app:bundleRelease --no-daemon --offline`, `node scripts/play-upload.mjs upload --track internal --priority 2` (add `--no-review` if it asks), `node scripts/play-upload.mjs check`, tag `v1.10-12` and push the tag.
+1. **Founder phone checks (S7):** reduced motion (animator scale 0), knocks with TalkBack, feed timing at 15 and 60 s by the clock, the Later line, sending an evening share, reading the story, morning weather after 5 days of blocks.
+2. **S7c on the phone:** turn Yoga guard off in Android settings; Yoga must not freeze or close.
+3. **Breathing screen:** the clock's hand was moved clear of "Breathe"; not seen on the phone.
+4. **Before the next open-testing review:** the guard now also reads small floating windows and view descriptions. Check the in-app disclosure, the Play Accessibility declaration and its video, and the declarations for the new physical activity permission.
+5. **Retrain:** step 5 (a week) and Instagram. Results so far are in `retrain-spike.md`.
+6. **9:09:** stays off until after public release. Deploying the database and adding network code need the founder (ADR 0022).
 
 ## Phone testing: how to drive it without breaking the guard
 
-- **Never run `uiautomator dump`** (or anything using UiAutomation). It unbinds the Yoga guard accessibility service, and today it also led to Yoga being killed (S7c). Check with `adb shell dumpsys accessibility | grep "Bound services"`; the guard usually rebinds within a minute or two. If it does not, run `adb shell settings put secure enabled_accessibility_services '""'`, then set it back to `com.tuwi.yogaphone/in.tuwi.yogaphone.guard.YogaGuardService`.
+- **Never run `uiautomator dump`** (or anything using UiAutomation). It unbinds the Yoga guard accessibility service, and today it also led to Yoga being killed (S7c, since fixed). Check with `adb shell dumpsys accessibility | grep "Bound services"`; the guard usually rebinds within a minute or two. If it does not, run `adb shell settings put secure enabled_accessibility_services '""'`, then set it back to `com.tuwi.yogaphone/in.tuwi.yogaphone.guard.YogaGuardService`.
 - **Check that nobody else is on the phone** (another run was testing a different app on it during this session): `adb logcat -d -v time | grep "adbd service requested" | tail`.
 - Use `adb exec-out screencap -p > file.png` and timed `adb shell input tap/swipe`. In Git Bash, prefix commands with `MSYS_NO_PATHCONV=1`.
 - To block a Short: open `https://www.youtube.com/` in YouTube (`am start -a VIEW -p com.google.android.youtube`), tap the Shorts tab (405,2232). The card shows "Watch anyway" at about (293,738) for **6 s only**: tap it in the same command, without looking at a screenshot first.
+- Knocks must be within 1.2 s of each other: send all three in one `adb shell` command.
 - Shop screen (1080x2400): shutter around y 470-950 (knock at 250,650), "Later" (540,2163), cards swipe 540,1700 → 540,1100, "Open up for 5 min" (540,1532).
 - Debug build: `adb shell run-as com.tuwi.yogaphone ls files/datastore/` shows stored state.
 - Pressing Home while already on Yoga home opens the app list with the keyboard.
