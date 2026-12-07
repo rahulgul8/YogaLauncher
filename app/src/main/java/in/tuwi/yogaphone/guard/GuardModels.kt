@@ -33,6 +33,12 @@ data class GuardPreferences(
     val lastPassMinutes: Int? = null,
     // Per-family duration survives another family's pass and a service restart.
     val passMinutes: Map<GuardSurface, Int> = emptyMap(),
+    val walkEnabled: Boolean = true,
+    val walkStepsPerBlock: Int = 500,
+    val walkMinutesPerBlock: Int = 10,
+    val walkDailyCapMinutes: Int? = null,
+    val walkingOnly: Boolean = false,
+    val walkPermissionDenied: Boolean = false,
 ) {
     fun surface(surface: GuardSurface) = surfaces[surface] ?: SurfaceSettings()
     val active get() = liveIndicator || surfaces.values.any { it.enabled }
@@ -42,13 +48,14 @@ data class GuardDaily(val date: String = "", val blocks: Map<GuardSurface, Int> 
     val passes: Map<GuardSurface, Int> = emptyMap(),
     val resisted: Map<GuardSurface, Int> = emptyMap(),
     val watched: Map<GuardSurface, Int> = emptyMap(),
-    val watchedByHour: Map<Int, Int> = emptyMap())
+    val watchedByHour: Map<Int, Int> = emptyMap(),
+    val walkedPasses: Map<GuardSurface, Int> = emptyMap())
 
 /** Gate owns blocks/time/watched totals; transactional preferences own choices. Never resurrect an older day. */
 fun mergeGuardDaily(stored: GuardDaily, gate: GuardDaily): GuardDaily = when {
     stored.date > gate.date -> stored
-    stored.date == gate.date -> gate.copy(passes = stored.passes, resisted = stored.resisted)
-    else -> gate.copy(passes = emptyMap(), resisted = emptyMap())
+    stored.date == gate.date -> gate.copy(passes = stored.passes, resisted = stored.resisted, walkedPasses = stored.walkedPasses)
+    else -> gate.copy(passes = emptyMap(), resisted = emptyMap(), walkedPasses = emptyMap())
 }
 
 

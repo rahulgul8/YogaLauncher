@@ -28,6 +28,7 @@ class YogaApplication : Application() {
     val introSignals by lazy { `in`.tuwi.yogaphone.intro.IntroSignalsReader(this) }
     val funnel by lazy { `in`.tuwi.yogaphone.analytics.FunnelStore(this) }
     val guardPrefs by lazy { `in`.tuwi.yogaphone.guard.GuardPrefs(this) }
+    val walkRepository by lazy { `in`.tuwi.yogaphone.walk.WalkRepository(this, guardPrefs) }
     val learningPrefs by lazy { `in`.tuwi.yogaphone.guard.LearningPrefs(this) }
     val usagePrefs by lazy { UsagePrefs(this) }
     val usageRepository by lazy { UsageRepository(this, database, usagePrefs) }

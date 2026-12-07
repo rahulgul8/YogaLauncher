@@ -2,6 +2,8 @@ package `in`.tuwi.yogaphone.ui
 
 import `in`.tuwi.yogaphone.pro.*
 import android.content.Intent
+import android.Manifest
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.layout.heightIn
@@ -10,6 +12,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -48,11 +52,23 @@ fun GuardSettingsScreen(prefs: GuardPrefs, timeValueEnabled: Boolean, onValueOfT
     var lastEnabled by remember { mutableStateOf(enabled) }
     var guardFeedback by remember { mutableStateOf(false) }
     val review = (context.applicationContext as YogaApplication).reviewController
+    val yoga = context.applicationContext as YogaApplication
+    val access = LocalProAccess.current
+    var stepPermission by remember { mutableStateOf(yoga.walkRepository.hasPermission()) }
+    val stepPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        stepPermission = granted
+        scope.launch {
+            prefs.update { it.copy(walkPermissionDenied = !granted) }
+            if (granted) yoga.walkRepository.sample(force = true)
+        }
+    }
     var disclosure by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner, context) {
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) {
+            stepPermission = yoga.walkRepository.hasPermission()
+            if (stepPermission) scope.launch { prefs.update { it.copy(walkPermissionDenied = false) } }
             val next = YogaGuardService.isEnabled(context)
             if (next != lastEnabled) scope.launch {
                 if (review.featureChanged(FeedbackFeature.GUARD, next)) guardFeedback = true
@@ -79,6 +95,14 @@ fun GuardSettingsScreen(prefs: GuardPrefs, timeValueEnabled: Boolean, onValueOfT
             !isLooser(previous, next) -> apply()
             strictNow -> strictNote = true
             else -> loosen = (if (!next.enabled) "Turn this block off?" else "Allow more each day?") to apply
+        }
+    }
+    fun updateWalk(title: String, looser: Boolean, transform: (GuardPreferences) -> GuardPreferences) {
+        val apply = { scope.launch { prefs.update(transform) }; Unit }
+        when {
+            !looser -> apply()
+            strictNow -> strictNote = true
+            else -> loosen = title to apply
         }
     }
 
@@ -127,6 +151,65 @@ fun GuardSettingsScreen(prefs: GuardPrefs, timeValueEnabled: Boolean, onValueOfT
                     Modifier.padding(horizontal = TextButtonInset))
             }
             if (strictNote) YogaNote("Strict mode is on, so looser settings wait until it ends. Choose \"Let me through after a pause\" to end it tomorrow.")
+        }
+        if (yoga.walkRepository.isAvailable) {
+            item { YogaSection("Earn your scroll") }
+            item {
+                YogaSwitchRow("Earn feed time by walking", p.walkEnabled, { value ->
+                    scope.launch { prefs.update { it.copy(walkEnabled = value) } }
+                }, summary = if (access.allows(ProFeature.WALK_CUSTOM))
+                    "${p.walkStepsPerBlock} steps earns ${p.walkMinutesPerBlock} minutes" else "500 steps earns 10 minutes")
+                if (p.walkEnabled && !stepPermission) {
+                    val denied = p.walkPermissionDenied
+                    YogaRow(if (denied) "Step permission in Android settings" else "Count my steps",
+                        summary = "Steps stay on this phone.", onClick = {
+                            if (denied) context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:${context.packageName}")))
+                            else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) stepPermissionLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
+                            else stepPermission = true
+                        })
+                }
+            }
+            if (!access.allows(ProFeature.WALK_CUSTOM)) item {
+                ProRow("Custom walking rate and cap", ProFeature.WALK_CUSTOM,
+                    "Choose the steps, minutes and a daily cap", access.open)
+            } else {
+                item {
+                    YogaSection("Steps per block")
+                    YogaChipRow {
+                        listOf(250, 500, 1000).forEach { value ->
+                            YogaChip(value.toString(), p.walkStepsPerBlock == value, onClick = {
+                                updateWalk("Make each block easier to earn?", value < p.walkStepsPerBlock) { it.copy(walkStepsPerBlock = value) }
+                            })
+                        }
+                    }
+                }
+                item {
+                    YogaSection("Minutes per block")
+                    YogaChipRow {
+                        listOf(5, 10, 15).forEach { value ->
+                            YogaChip("$value min", p.walkMinutesPerBlock == value, onClick = {
+                                updateWalk("Earn more feed time per block?", value > p.walkMinutesPerBlock) { it.copy(walkMinutesPerBlock = value) }
+                            })
+                        }
+                    }
+                }
+                item {
+                    YogaSection("Daily cap")
+                    YogaChipRow {
+                        listOf<Int?>(20, 30, 60, null).forEach { value ->
+                            YogaChip(value?.let { "$it min" } ?: "Off", p.walkDailyCapMinutes == value, onClick = {
+                                val previous = p.walkDailyCapMinutes ?: Int.MAX_VALUE
+                                val next = value ?: Int.MAX_VALUE
+                                updateWalk("Raise the daily feed-time cap?", next > previous) { it.copy(walkDailyCapMinutes = value) }
+                            })
+                        }
+                    }
+                    YogaSwitchRow("Walking only", p.walkingOnly, { value ->
+                        updateWalk("Turn walking only off?", !value && p.walkingOnly) { it.copy(walkingOnly = value) }
+                    }, summary = "In strict mode, walking keeps one way through")
+                }
+            }
         }
         GuardSurface.entries.forEach { surface ->
             val setting = p.surface(surface)
