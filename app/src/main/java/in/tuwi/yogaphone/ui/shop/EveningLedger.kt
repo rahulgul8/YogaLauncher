@@ -116,7 +116,8 @@ private fun LedgerSheet(daily: GuardDaily, later: LaterDay, story: StoryState?, 
 @Composable
 private fun InvoiceCard(invoice: Invoice) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val num = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "lnum, tnum")
+    // Lining figures only: these numbers sit in sentences, where fixed-width digits read "≈10" as "≈ 1 0".
+    val num = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "lnum")
     YogaCard {
         YogaEyebrow("Invoice · attention not sold")
         invoice.lines.forEach { l ->
