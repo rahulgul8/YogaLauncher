@@ -46,7 +46,7 @@ Audit: [docs/research/commercial-audit-2026-12.md](docs/research/commercial-audi
 - [ ] **P10. Hide from the default experience** (C1): profiles, widgets, extra counter styles, value of time.
 - [ ] **P11. India price test** (founder): ₹499/year, ₹99/month, ₹1,499 lifetime against today's ₹999/₹149/₹2,499, once traffic exists. Also test a Play introductory offer (low first month, then full price); minimalist phone's India price range starts at ₹24.90, which fits an offer like that (see the audit, §13).
 
-## S. The night shop (wow factor, ADR 0021) [~] branch claude/the-shop
+## S. The night shop (wow factor, ADR 0021) [~] built on branch claude/the-shop (e0dc9f4); 430 unit tests pass, debug APK builds; not merged, phone check left
 
 Founder's hybrid of 7 Dec 2026: the way-through screen becomes a sleepy keeper behind a shutter. Plans: docs/codex-briefs/plan-night-shop.json, plan-urge-weather.json.
 
