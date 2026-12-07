@@ -29,3 +29,17 @@
 - Search and hashtag pages may slide back to the general feed after a few videos.
 - Platforms can change these URLs at any time; the launcher falls back to opening nothing extra.
 - There is no published evidence that this improves wellbeing.
+
+## Results
+
+### 7 Dec 2026, YouTube (Moto g31, YouTube 21.47.483, Yoga 1.9 debug), topic "guitar"
+
+Run by Claude over wireless adb. Instagram is not installed on this phone, so steps 1 and 3 for Reels are open.
+
+- **Step 1, opens at all: pass.** After the 5 min pass, YouTube itself opened on the search "guitar shorts" (not the browser). Seen on two separate passes.
+- **Step 2, stays on topic: 7 of 10, pass.** First search result, then 10 swipes. The 3 off-topic items (swipes 3, 6 and 9) were all ads, so every non-ad Short was on topic. One run only.
+- **Step 4, guard still sees it: partly.**
+  - The pill's countdown worked ("5 min left", then "4 min left").
+  - The pill stayed at "0 Shorts today" although about 11 Shorts were watched. The Shorts counter probably finds no text to tell items apart on this YouTube version (not verified; it is outside this study).
+  - A Short sent to picture-in-picture kept playing after the pass ended. That leak predates the night shop and is fixed on this branch (`guard/SmallWindows.kt`).
+- **Steps 3 and 5:** not run. Step 5 needs a week of use by the founder.
