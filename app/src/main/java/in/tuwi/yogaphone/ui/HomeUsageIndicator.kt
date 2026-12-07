@@ -67,7 +67,7 @@ internal fun HomeUsageNumbers.accessibilityLabel(): String = buildString {
 
 private fun HomeUsageNumbers.secondaryLabel(): String = buildString {
     append(usageMinutesLabel(totalMinutes)).append(" screen")
-    unlocks?.let { append(" Â· $it ").append(if (it == 1) "unlock" else "unlocks") }
+    unlocks?.let { append(" · $it ").append(if (it == 1) "unlock" else "unlocks") }
 }
 
 @Composable

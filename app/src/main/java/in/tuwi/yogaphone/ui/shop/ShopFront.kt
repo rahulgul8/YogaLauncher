@@ -84,7 +84,7 @@ fun ShopFront(
     val panel = c.surfaceContainer
     val inside = c.surfaceContainerHighest
 
-    Box(modifier.fillMaxWidth().height(232.dp)
+    Box(modifier.fillMaxWidth().height(244.dp)
         .semantics(mergeDescendants = true) {
             contentDescription = when {
                 lift > 0f -> "The shutter is going up"
@@ -97,12 +97,12 @@ fun ShopFront(
         }
         .pointerInput(knockEnabled) { detectTapGestures(onTap = { knock(it) }) }) {
         Canvas(Modifier.fillMaxSize().offset(x = shake.value.dp)) {
-            val frameTop = 34.dp.toPx()
+            val frameTop = 46.dp.toPx()
             val frame = Rect(0f, frameTop, size.width, size.height)
             // Lamp and its glow.
-            val lampCenter = Offset(size.width / 2, 12.dp.toPx())
+            val lampCenter = Offset(size.width / 2, 22.dp.toPx())
             val flicker = if (animated) 0.85f + 0.15f * kotlin.math.sin(breath * 6.283f * 2) else 1f
-            drawCircle(lamp.copy(alpha = 0.16f * flicker), 34.dp.toPx(), lampCenter)
+            drawCircle(lamp.copy(alpha = 0.16f * flicker), 22.dp.toPx(), lampCenter)
             drawLine(line, Offset(lampCenter.x, 0f), lampCenter, 1.dp.toPx())
             drawCircle(lamp.copy(alpha = flicker), 5.dp.toPx(), lampCenter)
             // Frame and the shop inside (seen as the shutter lifts).
@@ -151,7 +151,7 @@ fun ShopFront(
             if (rippleAt != Offset.Unspecified && ripple.value < 1f)
                 drawCircle(lamp.copy(alpha = 0.5f * (1f - ripple.value)), 8.dp.toPx() + 36.dp.toPx() * ripple.value, rippleAt, style = Stroke(2.dp.toPx()))
         }
-        if (pose == KeeperPose.ASLEEP && hatch == 0f && lift == 0f) SleepyZs(animated, Modifier.align(Alignment.TopEnd).padding(top = 64.dp, end = 64.dp))
+        if (pose == KeeperPose.ASLEEP && hatch == 0f && lift == 0f) SleepyZs(animated, Modifier.align(Alignment.TopEnd).padding(top = 76.dp, end = 64.dp))
     }
 }
 

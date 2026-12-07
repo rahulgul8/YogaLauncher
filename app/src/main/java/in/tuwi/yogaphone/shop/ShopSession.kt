@@ -60,7 +60,7 @@ suspend fun loadShop(app: YogaApplication, surface: GuardSurface): ShopSession {
         dwells = dwells,
         choices = choices,
         preselected = ResistanceLadder.preselect(prefs.lastPassMinutes, choices),
-        costLine = "${ResistanceLadder.ordinal(passes + 1)} time today · ${dwells.size} cards to read",
+        costLine = "It would be your ${ResistanceLadder.ordinal(passes + 1)} way through today.",
         reasons = app.shopPrefs.recentReasons.first(),
         deck = learn.deck,
     )

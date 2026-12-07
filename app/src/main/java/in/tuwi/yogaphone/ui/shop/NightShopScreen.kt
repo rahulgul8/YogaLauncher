@@ -133,9 +133,9 @@ fun NightShopScreen(
                         }
                         Stage.ASKING, Stage.OPENING -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                             Text("For how long?", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = ScreenMargin))
-                            YogaChipRow(Modifier.padding(horizontal = ScreenMargin)) { choices.forEach { n -> YogaChip("$n min", minutes == n, { minutes = n }) } }
+                            YogaChipRow { choices.forEach { n -> YogaChip("$n min", minutes == n, { minutes = n }) } }
                             YogaTextField(reason, { reason = it.take(60) }, "What for? (optional)", placeholder = "a recipe, a friend's video…")
-                            if (recentReasons.isNotEmpty()) YogaChipRow(Modifier.padding(horizontal = ScreenMargin)) {
+                            if (recentReasons.isNotEmpty()) YogaChipRow {
                                 recentReasons.forEach { r -> YogaChip(r, reason.equals(r, true), { reason = r }) }
                             }
                             Spacer(Modifier.height(12.dp))
@@ -192,7 +192,7 @@ private fun ShopFeed(
     Column(Modifier.fillMaxSize()) {
         VerticalPager(pager, Modifier.weight(1f).fillMaxWidth(), userScrollEnabled = current < unlocked,
             contentPadding = PaddingValues(vertical = 4.dp), pageSpacing = 12.dp) { page ->
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 FeedCard(cards[page], walk, onLetterAnswered, onSumAnswered)
             }
         }
@@ -229,7 +229,7 @@ private fun FeedCard(card: ShopCard, walk: (@Composable () -> Unit)?, onLetterAn
                 Text(card.glyph, style = MaterialTheme.typography.displayLarge, modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 8.dp))
                 Text(when (picked) { null -> "How does it sound?"; card.sound -> "Yes, “${card.sound}”."; else -> "It's “${card.sound}”." },
                     style = MaterialTheme.typography.bodyMedium, color = muted)
-                YogaChipRow { card.options.forEach { o -> YogaChip(o, picked == o || (picked != null && o == card.sound), {
+                CardChips { card.options.forEach { o -> YogaChip(o, picked == o || (picked != null && o == card.sound), {
                     if (picked == null) { picked = o; onLetterAnswered(card.glyph, o == card.sound) }
                 }) } }
             }
@@ -238,7 +238,7 @@ private fun FeedCard(card: ShopCard, walk: (@Composable () -> Unit)?, onLetterAn
                 YogaEyebrow("A quick sum")
                 Text(card.question, style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = "lnum, tnum"), modifier = Modifier.padding(vertical = 8.dp))
                 Text(when (picked) { null -> "Pick one."; card.answer -> "Right."; else -> "It's ${card.answer}." }, style = MaterialTheme.typography.bodyMedium, color = muted)
-                YogaChipRow { card.options.forEach { o -> YogaChip("$o", picked == o || (picked != null && o == card.answer), {
+                CardChips { card.options.forEach { o -> YogaChip("$o", picked == o || (picked != null && o == card.answer), {
                     if (picked == null) { picked = o; onSumAnswered(o == card.answer) }
                 }) } }
             }
@@ -260,6 +260,12 @@ private fun FeedCard(card: ShopCard, walk: (@Composable () -> Unit)?, onLetterAn
 }
 
 const val WALK_EYEBROW = "Walk to earn it"
+
+/** Chips inside a card: the card already has its margins. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun CardChips(content: @Composable () -> Unit) = FlowRow(Modifier.fillMaxWidth().padding(top = 12.dp),
+    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
 
 @Composable
 private fun rememberResumed(): Boolean {

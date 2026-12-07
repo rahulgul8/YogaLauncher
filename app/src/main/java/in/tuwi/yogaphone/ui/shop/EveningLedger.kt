@@ -81,7 +81,7 @@ private fun LedgerSheet(daily: GuardDaily, later: LaterDay, story: StoryState?, 
     val invoice = remember(daily) { AttentionInvoice.of(if (daily.date == LocalDate.now().toString()) daily.resisted else emptyMap()) }
     val layer = rememberGraphicsLayer()
     YogaSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 28.dp)) {
+        Column(Modifier.fillMaxWidth().statusBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 28.dp)) {
             YogaEyebrow(LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)),
                 Modifier.padding(start = ScreenMargin, top = 8.dp, bottom = 10.dp))
             Text("Tonight's ledger", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(horizontal = ScreenMargin))
@@ -121,7 +121,7 @@ private fun InvoiceCard(invoice: Invoice) {
         YogaEyebrow("Invoice · attention not sold")
         invoice.lines.forEach { l ->
             Text("To ${l.company}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
-            Text("${l.skips} reels and shorts skipped · ≈${l.minutesKept} min kept · ≈${l.adsRefused} ads refused",
+            Text("${l.skips} ${if (l.company == "Google") "Shorts" else "Reels or Status"} skipped · ≈${l.minutesKept} min kept · ≈${l.adsRefused} ads refused",
                 style = num, color = muted)
         }
         YogaHairline(Modifier.padding(vertical = 12.dp), inset = 0.dp)
@@ -131,7 +131,7 @@ private fun InvoiceCard(invoice: Invoice) {
         }
         Text("Amount paid in attention: 0", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.tertiary,
             modifier = Modifier.padding(top = 8.dp))
-        Text("Estimates: about ${AttentionInvoice.MINUTES_PER_SKIP} min per skip and one ad every couple of minutes. Yoga Phone",
+        Text("Estimates: about ${AttentionInvoice.MINUTES_PER_SKIP} min per skip and one ad every couple of minutes.\n— Yoga Phone",
             style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.padding(top = 8.dp))
     }
 }
@@ -146,5 +146,7 @@ private fun shareImage(context: Context, bitmap: Bitmap) {
     val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)
         .putExtra(Intent.EXTRA_TEXT, "My invoice for the attention I didn't sell today.")
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    context.startActivity(Intent.createChooser(send, "Share the invoice").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    send.clipData = android.content.ClipData.newRawUri("invoice", uri)
+    context.startActivity(Intent.createChooser(send, "Share the invoice")
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION))
 }
