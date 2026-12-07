@@ -35,7 +35,7 @@ This is the single tracker. The plan with the details is in [docs/plans/feature-
 Audit: [docs/research/commercial-audit-2026-12.md](docs/research/commercial-audit-2026-12.md). Ordered by funnel impact. Stop new decoration (looks, styles, wallpaper) until P1–P5 ship.
 
 - [ ] **P1. Accessibility approval with guard narrowed** (founder + C2). Leave learning videos out of what guard reads, refresh the declaration and video, get approval. Moves: everything.
-- [ ] **P2. Privacy-first funnel analytics** (C2). Aggregate events only: install → onboarding done → guard on → first block → day-7 active → trial recap seen → purchase → cancel reason. Update Data safety and the privacy policy. Also read Play Console funnel reports.
+- [~] **P2. Privacy-first funnel analytics** (C2). Part 1 on branch claude/funnel-analytics: steps recorded on the phone (ADR 0020), nothing sent. Part 2 (how steps leave) waits on the founder. Aggregate events only: install → onboarding done → guard on → first block → day-7 active → trial recap seen → purchase → cancel reason. Update Data safety and the privacy policy. Also read Play Console funnel reports.
 - [ ] **P3. Reposition the listing and site** (founder + C1). "Turn off Shorts, Reels & Status. Keep YouTube, Instagram & WhatsApp." First screenshot: Shorts blocked inside YouTube. Settle the name (Lenovo YOGA) first.
 - [ ] **P4. Time taken back + end-of-trial recap** (C3). M4 and M6 first; they are the proof and the sale.
 - [ ] **P5. Onboarding in 5 steps** (C3). Your week → turn off Shorts/Reels/Status → allowance (prefilled) → make Yoga your home (optional) → done. Looks and display move to Settings or introductions.

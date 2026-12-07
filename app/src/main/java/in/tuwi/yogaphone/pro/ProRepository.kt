@@ -63,6 +63,8 @@ class ProRepository(private val context: Context) {
         val clock = trialClock(start, System.currentTimeMillis(), ZoneId.systemDefault(), p[ELAPSED] ?: 0)
         val plan = p[PLAN]?.let { runCatching { ProPlan.valueOf(it) }.getOrNull() }
         val actual = resolveProState(clock.daysLeft, plan)
+        if (actual.entitlement == Entitlement.FREE) (context.applicationContext as? `in`.tuwi.yogaphone.YogaApplication)
+            ?.funnel?.mark(`in`.tuwi.yogaphone.analytics.FunnelStep.TRIAL_ENDED)
         val override = if (BuildConfig.DEBUG) p[OVERRIDE]?.let { runCatching { Entitlement.valueOf(it) }.getOrNull() } else null
         mutableState.value = when (override) {
             Entitlement.PRO -> ProState(Entitlement.PRO, clock.daysLeft, plan ?: ProPlan.YEARLY)
@@ -107,6 +109,13 @@ class ProRepository(private val context: Context) {
             } else if (authoritative) p.remove(PLAN)
         }.also(::updateState)
         if (purchases.any { it.purchaseState == Purchase.PurchaseState.PENDING }) mutableMessage.value = "Purchase pending. Yoga Pro unlocks when Google Play confirms payment."
+        if (!authoritative) restoredPlan(owned)?.let { plan ->
+            (context.applicationContext as? `in`.tuwi.yogaphone.YogaApplication)?.funnel?.mark(when (plan) {
+                ProPlan.MONTHLY -> `in`.tuwi.yogaphone.analytics.FunnelStep.PURCHASED_MONTHLY
+                ProPlan.YEARLY -> `in`.tuwi.yogaphone.analytics.FunnelStep.PURCHASED_YEARLY
+                ProPlan.LIFETIME -> `in`.tuwi.yogaphone.analytics.FunnelStep.PURCHASED_LIFETIME
+            })
+        }
         purchases.filter { it.purchaseState == Purchase.PurchaseState.PURCHASED && restoredPlan(listOf(OwnedProduct(it.products, true))) != null }
             .forEach { if (!billing.acknowledge(it)) mutableMessage.value = "Purchase received. Google Play confirmation will retry when you return." }
     }
