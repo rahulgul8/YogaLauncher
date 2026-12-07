@@ -883,6 +883,7 @@ class YogaGuardService : AccessibilityService() {
     private fun showBlockCard(surface: GuardSurface, expiredMinutes: Int? = null) {
         hideCard()
         yoga.reviewController.recordInterruption()
+        if (expiredMinutes == null) scope.launch { runCatching { yoga.urgeLog.record() } }
         val name = surface.shortName()
         val headline = expiredMinutes?.let { "Your $it minutes are up" } ?: if (surface == GuardSurface.WHATSAPP_STATUS) "Status is off" else "$name are off"
         val available = if (surface == GuardSurface.WHATSAPP_STATUS) "Chats and calls still work" else "Regular videos still work"

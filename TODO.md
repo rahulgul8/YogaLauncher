@@ -46,6 +46,18 @@ Audit: [docs/research/commercial-audit-2026-12.md](docs/research/commercial-audi
 - [ ] **P10. Hide from the default experience** (C1): profiles, widgets, extra counter styles, value of time.
 - [ ] **P11. India price test** (founder): ₹499/year, ₹99/month, ₹1,499 lifetime against today's ₹999/₹149/₹2,499, once traffic exists. Also test a Play introductory offer (low first month, then full price); minimalist phone's India price range starts at ₹24.90, which fits an offer like that (see the audit, §13).
 
+## S. The night shop (wow factor, ADR 0021) [~] branch claude/the-shop
+
+Founder's hybrid of 7 Dec 2026: the way-through screen becomes a sleepy keeper behind a shutter. Plans: docs/codex-briefs/plan-night-shop.json, plan-urge-weather.json.
+
+- [~] **S1. Night shop v1.** Shutter and keeper (Compose drawing), the ladder wait as a swipe feed (today, story line, letters, sums, notes, walk), "Later" with tickets and the next story line, three knocks, the keeper's "What do you need?" with recent reasons, Guard setting to switch back to the classic screen.
+- [~] **S2. The Night Shop story.** 30 chapters x 8 lines in assets; one line per "Later". Founder: read it once.
+- [~] **S3. Evening ledger.** From 19:00 on home: laters, came back, tonight's chapter, attention invoice (estimates), share as image.
+- [~] **S4. Urge weather.** Hourly block log (28 days), morning forecast on home with an if-then plan, the plan shown in the shop feed during a storm hour.
+- [~] **S5. Retrain experiment.** Topic setting; after a pass YouTube opens a search, Instagram a hashtag. Founder runs docs/plans/retrain-spike.md on the phone.
+- [ ] **S6. 9:09.** City-wide phone-down count; needs the counts-only endpoint (P2 part 2) and enough users.
+- [ ] **S7. Phone checks (founder).** Shop in 3 looks and light/dark, reduced motion, knocks with TalkBack, feed timing at 15/30/60 s, Later line, pass and retrain launch, evening share, morning weather after 5 days of blocks.
+
 ## W. Earn your scroll (wow factor) [~] merged in 2a0516c; phone check left
 
 Walk to earn the way through: 500 steps = 10 min by default, on-device step counter (ADR 0019, openspec/changes/add-earn-your-scroll). Research: docs/research/market-leaders-and-wow-2026-12.md.

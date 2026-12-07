@@ -13,6 +13,8 @@ import `in`.tuwi.yogaphone.story.StoryState
 import `in`.tuwi.yogaphone.ui.shop.ShopCard
 import `in`.tuwi.yogaphone.ui.shop.WALK_EYEBROW
 import java.time.LocalDate
+import java.time.LocalTime
+import `in`.tuwi.yogaphone.weather.UrgeForecast
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
@@ -48,8 +50,13 @@ suspend fun loadShop(app: YogaApplication, surface: GuardSurface): ShopSession {
     val walk = app.walkRepository.isAvailable && prefs.walkEnabled && !prefs.walkPermissionDenied
     val choices = ResistanceLadder.choices(passes)
     val blocked = surface.family().sumOf { daily.blocks[it] ?: 0 }
+    val storm = runCatching {
+        UrgeForecast.stormNow(UrgeForecast.forecast(app.urgeLog.history.first(), LocalDate.now()).storms, LocalTime.now())
+    }.getOrNull()
+    val plan = app.weatherPrefs.planToday.first()
     return ShopSession(
-        cards = ShopCards.build(dwells.size, blocked, later, story, learn, walk, Random(System.nanoTime())),
+        cards = ShopCards.build(dwells.size, blocked, later, story, learn, walk, Random(System.nanoTime()),
+            storm?.let { s -> plan?.let { "The ${UrgeForecast.label(s.hour)} storm" to "You saw this one coming. Your plan: ${it.replaceFirstChar { c -> c.lowercase() }}." } }),
         dwells = dwells,
         choices = choices,
         preselected = ResistanceLadder.preselect(prefs.lastPassMinutes, choices),
@@ -76,8 +83,10 @@ object ShopCards {
      * [count] cards: today first, then the story, then letters and sums in turn (when on),
      * the walk card once (when available), and notes for the rest.
      */
-    fun build(count: Int, blocked: Int, later: LaterDay, story: StoryState?, learn: LearnSettings, walk: Boolean, random: Random): List<ShopCard> {
+    fun build(count: Int, blocked: Int, later: LaterDay, story: StoryState?, learn: LearnSettings, walk: Boolean, random: Random,
+              stormPlan: Pair<String, String>? = null): List<ShopCard> {
         val cards = mutableListOf<ShopCard>(ShopCard.Today(blocked, later.count, later.cameBack, story?.chapter?.title))
+        stormPlan?.let { (eyebrow, text) -> cards += ShopCard.Note(eyebrow, text) }
         story?.let { s ->
             val revealed = s.progress.revealed
             cards += ShopCard.Story(s.chapter.title, s.chapter.lines.getOrNull(revealed - 1), revealed, s.chapter.lines.size)

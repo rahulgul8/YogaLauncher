@@ -35,6 +35,8 @@ class YogaApplication : Application() {
     val storyRepository by lazy { `in`.tuwi.yogaphone.story.StoryRepository(this) }
     val laterLedger by lazy { `in`.tuwi.yogaphone.later.LaterLedger(this) }
     val retrainPrefs by lazy { `in`.tuwi.yogaphone.retrain.RetrainPrefs(this) }
+    val urgeLog by lazy { `in`.tuwi.yogaphone.weather.UrgeLog(this) }
+    val weatherPrefs by lazy { `in`.tuwi.yogaphone.weather.WeatherPrefs(this) }
     val usagePrefs by lazy { UsagePrefs(this) }
     val usageRepository by lazy { UsageRepository(this, database, usagePrefs) }
     val urgentAccessRepository by lazy { UrgentAccessRepository(this) }
