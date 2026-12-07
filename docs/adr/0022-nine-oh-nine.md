@@ -76,9 +76,14 @@ A city's number is shown only when it is **20 or more**. Below that, Yoga says n
 
 `nine/NineNine.kt` (window, kept rule, city list, 20-person floor, `NineSink`), `nine/NinePrefs.kt`, and the home line in `ui/nine/NineNineLine.kt`, all reached only when `BuildConfig.NINE_NINE` is true (`./gradlew.bat :app:assembleDebug -PnineNine=true`). **No `NineSink` is installed**, so no report leaves the phone and no count is shown.
 
+## Decided by recommendation (7 Dec 2026)
+
+The founder said to take the recommendations rather than wait.
+
+1. **It ships dark.** The flag stays off until after the first public release, which is also when the counts endpoint is due (TODO P2).
+2. **The city list** is the draft of India's largest cities, plus "Somewhere else".
+3. **Data safety** will declare "Approximate location, optional" for the self-chosen city.
+
 ## Open (founder)
 
-1. Turn it on at all before there are users in one city? Recommendation: no; ship it dark and turn it on after public release.
-2. Realtime Database as above, deployed to `yogaphone-c3901`? Needs your go-ahead.
-3. The city list: the draft is India's largest cities.
-4. Data safety wording for a self-chosen city. Recommendation: declare "Approximate location, optional" to be safe.
+- Deploying the Realtime Database and its rules to `yogaphone-c3901`, and adding the network code. Not done; needs your go-ahead at release time.

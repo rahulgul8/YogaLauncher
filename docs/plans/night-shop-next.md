@@ -10,7 +10,7 @@ State: ADR 0021 is on `main` (8426989). Branch `claude/night-shop-rest-87a75b` a
 4. **S7c, guard shutdown hang:** `YogaGuardService.onDestroy` blocks the main thread with `runBlocking` (`setUrgentGreyscale(false)`, `cancelUrgentReminders()`) and Android kills Yoga after 20 s. Older than the shop.
 5. **S7d, Shorts counter:** stayed at 0 on YouTube 21.47.483. First check whether `ShortsDetector.fingerprint` returns blank (it reads only `TextView` text under the Shorts container).
 6. **Retrain:** step 5 (a week) and Instagram. Results so far are in `retrain-spike.md`.
-7. **9:09:** the four open points at the end of ADR 0022. Ask the founder before any Firebase deploy or network code.
+7. **9:09:** stays off until after public release. Deploying the database and adding network code need the founder (ADR 0022).
 8. **Small things seen, not touched:** home "New in 1.9 ·" ends in a stray dot; Guard settings draw under the status bar while the keyboard is open; on "A short pause" the needle line crosses the word "Breathe".
 
 ## Phone testing: how to drive it without breaking the guard
