@@ -19,6 +19,10 @@ import `in`.tuwi.yogaphone.data.Palette
 import `in`.tuwi.yogaphone.guard.*
 import `in`.tuwi.yogaphone.pro.*
 import `in`.tuwi.yogaphone.ui.ResistScreen
+import `in`.tuwi.yogaphone.ui.shop.NightShopScreen
+import `in`.tuwi.yogaphone.retrain.RetrainLauncher
+import `in`.tuwi.yogaphone.retrain.RetrainLinks
+import `in`.tuwi.yogaphone.shop.loadShop
 import `in`.tuwi.yogaphone.ui.theme.YogaPhoneTheme
 import `in`.tuwi.yogaphone.ui.theme.themeUsesDarkIcons
 import kotlinx.coroutines.flow.first
@@ -45,6 +49,8 @@ class ResistActivity : ComponentActivity() {
             val strictWalkingOnly = initialPrefs.walkEnabled && initialPrefs.walkingOnly && app.walkRepository.isAvailable &&
                 ProGate.allows(ProFeature.WALK_CUSTOM, pro)
             if (isStrict(initialPrefs, LocalDate.now()) && !strictWalkingOnly) { finish(); return@launch }
+            val shopOn = app.shopPrefs.enabled.first()
+            val shop = if (shopOn) loadShop(app, surface) else null
             setContent {
                 val prefs by app.guardPrefs.preferences.collectAsState(initial = initialPrefs)
                 val daily by app.guardPrefs.daily.collectAsState(initial = GuardDaily())
@@ -69,7 +75,33 @@ class ResistActivity : ComponentActivity() {
                         navigationBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT) { !darkIcons })
                 }
                 YogaPhoneTheme(user.themeMode, if (ProGate.allows(ProFeature.LOOKS, pro)) user.palette else Palette.OBSIDIAN_BRASS) {
-                    ResistScreen(surface, daily, prefs.lastPassMinutes, bank, rate, cap,
+                    val walkBlock: (@Composable () -> Unit)? = if (app.walkRepository.isAvailable && prefs.walkEnabled && !prefs.walkPermissionDenied) {
+                        { `in`.tuwi.yogaphone.ui.WalkToEarnBlock(bank, rate, cap, permissionGranted, { m -> chooseWalk(app, surface, m, rate, cap) }, {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) permissionLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
+                            else permissionGranted = true
+                        }) }
+                    } else null
+                    if (shop != null && !walkOnly) {
+                        val reasons by app.shopPrefs.recentReasons.collectAsState(initial = shop.reasons)
+                        NightShopScreen(surface.shortName(), shop.cards, shop.dwells, shop.choices, shop.preselected, shop.costLine, reasons, walkBlock,
+                            onLetterAnswered = { glyph, correct -> shop.answerLetter(app, lifecycleScope, glyph, correct) },
+                            onSumAnswered = { correct -> lifecycleScope.launch { app.learnPrefs.recordSum(correct) } },
+                            onLater = {
+                                app.guardPrefs.recordResisted(surface)
+                                app.laterLedger.add(surface)
+                                runCatching { app.storyRepository.revealNext() }.getOrNull()
+                            },
+                            onClose = { finish() },
+                            onPass = { minutes, reason -> choose {
+                                app.guardPrefs.startPass(surface, minutes, System.currentTimeMillis())
+                                app.laterLedger.cameBack()
+                                reason?.let { app.shopPrefs.recordReason(it) }
+                                RetrainLinks.forSurface(surface, app.retrainPrefs.topic.first())?.let { link ->
+                                    if (RetrainLauncher.launch(this@ResistActivity, link)) app.retrainPrefs.recordLaunch()
+                                }
+                            } })
+                    }
+                    else ResistScreen(surface, daily, prefs.lastPassMinutes, bank, rate, cap,
                         walkAvailable = app.walkRepository.isAvailable && prefs.walkEnabled,
                         permissionGranted = permissionGranted,
                         permissionDenied = prefs.walkPermissionDenied,

@@ -27,6 +27,8 @@ Apart from the optional notification and Yoga guard uses described here, Yoga do
 
 Step counts are read from the phone's step sensor, kept on the phone and never sent anywhere.
 
+The night shop keeps, on the phone only: the times you chose "Later" today, how far you have read in the story, your letter-learning progress, the reasons and topics you typed (the last three), and how many times Yoga blocked a feed in each hour of the last 28 days, used for the morning forecast. None of it is sent anywhere. Sharing the evening invoice only happens when you tap Share and choose an app.
+
 ## Optional accessibility use: Yoga guard
 
 Yoga guard is off by default. Before opening Android's accessibility settings, Yoga explains its access and asks you to choose **Agree and open settings** or **Not now**. It is a digital-wellbeing feature, not a tool designed specifically for disability support.

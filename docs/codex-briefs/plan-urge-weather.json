@@ -1,0 +1,33 @@
+{
+  "name": "urge-weather",
+  "integrationCheck": ".\\gradlew.bat :app:testDebugUnitTest :app:compileDebugKotlin --offline -q",
+  "subtasks": [
+    {
+      "id": "urge-log",
+      "title": "Hourly urge log",
+      "grade": "C2",
+      "files": ["app/src/main/java/in/tuwi/yogaphone/weather/UrgeLog.kt", "app/src/test/java/in/tuwi/yogaphone/weather/UrgeRowsTest.kt"],
+      "dependsOn": [],
+      "check": ".\\gradlew.bat :app:testDebugUnitTest --tests \"in.tuwi.yogaphone.weather.UrgeRowsTest\" --offline -q",
+      "prompt": "Android app, Kotlin. Package `in`.tuwi.yogaphone.weather (write the package with backticks around `in`, a Kotlin keyword). Read app/src/main/java/in/tuwi/yogaphone/guard/LearningPrefs.kt for this project's DataStore declaration style (top-level `preferencesDataStore` delegate). UTF-8 without BOM.\n\nEvery time the guard blocks Shorts/Reels/Status we log the local hour, to forecast tomorrow's likely hours.\n\nCreate app/src/main/java/in/tuwi/yogaphone/weather/UrgeLog.kt:\n```kotlin\nobject UrgeRows {\n    const val KEEP_DAYS = 28L\n    /** Row format \"YYYY-MM-DD|c0,c1,...,c23\" (24 non-negative ints). Adds 1 at [hour] (0..23, else unchanged) for [date], creating the row if missing. Then drops rows older than today.minusDays(KEEP_DAYS - 1) or after today, and malformed rows. */\n    fun add(rows: Set<String>, date: java.time.LocalDate, hour: Int, today: java.time.LocalDate): Set<String>\n    /** Malformed rows (bad date, not exactly 24 ints, negative) are ignored. */\n    fun parse(rows: Set<String>): Map<java.time.LocalDate, IntArray>\n}\nclass UrgeLog(private val context: android.content.Context) {\n    /** DataStore \"urges\", stringSetPreferencesKey(\"rows\"). */\n    val history: kotlinx.coroutines.flow.Flow<Map<java.time.LocalDate, IntArray>>\n    suspend fun record(at: java.time.LocalDateTime = java.time.LocalDateTime.now())\n}\n```\nCatch IOException on read (emptyPreferences()).\n\nCreate app/src/test/java/in/tuwi/yogaphone/weather/UrgeRowsTest.kt (JUnit 4) testing UrgeRows: add to a new date, add twice same hour, hour 24 or -1 unchanged, rows older than 28 days dropped (today 2026-12-28: 2026-12-01 kept, 2026-11-30 dropped), future rows dropped, malformed rows ignored by parse and removed by add, parse returns 24-length arrays. Do not edit any other file."
+    },
+    {
+      "id": "urge-forecast",
+      "title": "Forecast of likely urge hours",
+      "grade": "C2",
+      "files": ["app/src/main/java/in/tuwi/yogaphone/weather/UrgeForecast.kt", "app/src/test/java/in/tuwi/yogaphone/weather/UrgeForecastTest.kt"],
+      "dependsOn": [],
+      "check": ".\\gradlew.bat :app:testDebugUnitTest --tests \"in.tuwi.yogaphone.weather.UrgeForecastTest\" --offline -q",
+      "prompt": "Android app, Kotlin. Package `in`.tuwi.yogaphone.weather (backticks around `in`). Pure Kotlin, java.time only. UTF-8 without BOM.\n\nCreate app/src/main/java/in/tuwi/yogaphone/weather/UrgeForecast.kt:\n```kotlin\ndata class Storm(val hour: Int, val expected: Double)\ndata class Forecast(val date: java.time.LocalDate, val daysOfData: Int, val storms: List<Storm>, val hourly: List<Double>) {\n    val learning: Boolean get() = daysOfData < UrgeForecast.MIN_DAYS\n}\nobject UrgeForecast {\n    const val MIN_DAYS = 5\n    const val STORM_THRESHOLD = 1.0\n    /** Uses history days strictly before [date] and not older than date.minusDays(28). daysOfData = number of such days.\n     *  hourly[h] (24 values) = weighted mean of counts at hour h over those days; weight 2.0 when the day has the same DayOfWeek as [date], else 1.0. No days: all 0.0.\n     *  storms: walk hours ordered by hourly value descending (ties: earlier hour first); pick an hour if its value >= STORM_THRESHOLD and it is not within 1 hour (|h1-h2| <= 1) of an hour already picked; stop at 2 picks. Return picks sorted by hour. When learning is true, storms is still computed. */\n    fun forecast(history: Map<java.time.LocalDate, IntArray>, date: java.time.LocalDate): Forecast\n    /** 0 -> \"12 am\", 9 -> \"9 am\", 12 -> \"12 pm\", 16 -> \"4 pm\", 23 -> \"11 pm\". */\n    fun label(hour: Int): String\n    /** The storm whose hour equals now.hour or now.hour + 1 (the hour before a storm counts), else null. If two match, the earlier hour. */\n    fun stormNow(storms: List<Storm>, now: java.time.LocalTime): Storm?\n}\n```\nCreate app/src/test/java/in/tuwi/yogaphone/weather/UrgeForecastTest.kt (JUnit 4): empty history -> zeros, no storms, learning; 7 days each with 3 at hour 16 and 2 at hour 23 and 1 at hour 17 -> storms [16, 23] (17 is next to 16 so skipped), daysOfData 7, not learning; same-weekday weighting changes the mean as specified (build a case by hand); days on or after [date] are ignored; label examples; stormNow at 15:30 and 16:10 returns hour 16, at 17:00 returns null for storms [16]. Do not edit any other file."
+    },
+    {
+      "id": "weather-plan",
+      "title": "Today's if-then plan storage",
+      "grade": "C1",
+      "files": ["app/src/main/java/in/tuwi/yogaphone/weather/WeatherPrefs.kt"],
+      "dependsOn": [],
+      "check": ".\\gradlew.bat :app:compileDebugKotlin --offline -q",
+      "prompt": "Android app, Kotlin. Read app/src/main/java/in/tuwi/yogaphone/guard/LearningPrefs.kt for this project's DataStore declaration style. Create app/src/main/java/in/tuwi/yogaphone/weather/WeatherPrefs.kt in package `in`.tuwi.yogaphone.weather (backticks around `in`):\n```kotlin\nclass WeatherPrefs(private val context: android.content.Context) {\n    /** DataStore \"weather\". Key \"plan\" stores \"<ISO date>|<text>\". Emits the text only when the date is today (java.time.LocalDate.now()), else null. */\n    val planToday: kotlinx.coroutines.flow.Flow<String?>\n    /** Saves today's plan (trimmed, max 60 chars); blank removes it. Also records it in recent plans. */\n    suspend fun setPlan(text: String?)\n    /** Key \"recent_plans\": up to 3 most recent non-blank plans, newest first, de-duplicated case-insensitively, joined by '\\n'. */\n    val recentPlans: kotlinx.coroutines.flow.Flow<List<String>>\n    /** Key \"morning_closed\": ISO date the morning forecast was last closed. */\n    val morningClosed: kotlinx.coroutines.flow.Flow<String?>\n    suspend fun closeMorning(date: String)\n}\n```\nCatch IOException on read (emptyPreferences()). Do not edit any other file."
+    }
+  ]
+}

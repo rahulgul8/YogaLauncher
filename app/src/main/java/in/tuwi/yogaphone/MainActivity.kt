@@ -721,6 +721,8 @@ private fun LauncherNavigation(
                     Column {
                         if (!isDefault) DefaultHomePrompt { askToBeHome() }
                         `in`.tuwi.yogaphone.ui.MorningNote(yoga)
+                        `in`.tuwi.yogaphone.ui.shop.MorningWeather(yoga)
+                        `in`.tuwi.yogaphone.ui.shop.EveningLedger(yoga)
                         `in`.tuwi.yogaphone.ui.IntentionPrompt()
                         UpdatePrompt(activity, yoga.updateController)
                         `in`.tuwi.yogaphone.ui.HomeBreakStatus(focusState.activeBreak, focusState.now) {
