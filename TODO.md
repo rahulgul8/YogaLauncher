@@ -56,7 +56,9 @@ Founder's hybrid of 7 Dec 2026: the way-through screen becomes a sleepy keeper b
 - [~] **S4. Urge weather.** Hourly block log (28 days), morning forecast on home with an if-then plan, the plan shown in the shop feed during a storm hour.
 - [~] **S5. Retrain experiment.** Topic setting; after a pass YouTube opens a search, Instagram a hashtag. Founder runs docs/plans/retrain-spike.md on the phone.
 - [ ] **S6. 9:09.** City-wide phone-down count; needs the counts-only endpoint (P2 part 2) and enough users.
-- [ ] **S7. Phone checks (founder).** Shop in 3 looks and light/dark, reduced motion, knocks with TalkBack, feed timing at 15/30/60 s, Later line, pass and retrain launch, evening share, morning weather after 5 days of blocks.
+- [x] **S7a. Phone check by Claude, 7 Dec 2026 (Moto, 1.9 debug, 837a74b).** Block card → shop, 3- and 6-card feeds, Later + story line + auto close, three knocks, hatch question, grin and shutter, 5 min pass, evening ledger, share sheet opens. Fixed: lamp over title, card gap, chip margins, invoice wording, ledger under status bar, share preview permission, home "Â·" mojibake.
+- [ ] **S7b. Found, not fixed:** a Short left in YouTube's picture-in-picture kept playing after the pass ended (guard does not see PiP). Check whether this predates the shop.
+- [ ] **S7. Phone checks still open (founder).** Letters and sums cards, Guard settings section, share preview after the fix, Shop in 3 looks and light/dark, reduced motion, knocks with TalkBack, feed timing at 15/30/60 s, Later line, pass and retrain launch, evening share, morning weather after 5 days of blocks.
 
 ## W. Earn your scroll (wow factor) [~] merged in 2a0516c; phone check left
 
