@@ -49,12 +49,14 @@ class GuardPassTest {
         assertFalse(isStrict(prefs, today.plusDays(2)))
     }
     @Test fun staleGateSavePreservesTransactionalChoices() {
-        val stored = GuardDaily(date, passes = mapOf(youtube to 2), resisted = mapOf(youtube to 3))
+        val stored = GuardDaily(date, passes = mapOf(youtube to 2), resisted = mapOf(youtube to 3),
+            walkedPasses = mapOf(youtube to 1))
         val gate = GuardDaily(date, blocks = mapOf(youtube to 4), usedMillis = mapOf(youtube to 20L),
             watched = mapOf(youtube to 5), watchedByHour = mapOf(10 to 5))
         val merged = mergeGuardDaily(stored, gate)
         assertEquals(stored.passes, merged.passes)
         assertEquals(stored.resisted, merged.resisted)
+        assertEquals(stored.walkedPasses, merged.walkedPasses)
         assertEquals(gate.blocks, merged.blocks)
         assertEquals(gate.usedMillis, merged.usedMillis)
         assertEquals(gate.watched, merged.watched)
@@ -66,6 +68,7 @@ class GuardPassTest {
         assertEquals(today, mergeGuardDaily(today, old))
         assertTrue(mergeGuardDaily(old, today).passes.isEmpty())
         assertTrue(mergeGuardDaily(old, today).resisted.isEmpty())
+        assertTrue(mergeGuardDaily(old, today).walkedPasses.isEmpty())
         val gate = ShortsGate(old)
         gate.evaluate(null, 0, date, settings)
         assertTrue(gate.daily.passes.isEmpty())

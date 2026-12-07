@@ -21,8 +21,11 @@ Yoga Phone ("Yoga", "the app", package `com.tuwi.yogaphone`) is a home-screen ap
 | Android's colour-correction setting | Device-wide greyscale on your chosen triggers | Granted only by you from a computer (adb) | Yes |
 | The open app and, for enabled Shorts/Reels/WhatsApp Status surfaces only, screen structure | Optional live time value and Shorts/Reels/WhatsApp Status blocking | Yoga guard accessibility service | Yes |
 | YouTube channel name and video title while a watch page is open | Match channels you add, measure learning time and offer an optional title hint | Yoga guard accessibility service | Yes |
+| Step counts from the phone's step sensor | Let you earn optional feed time by walking | Activity recognition (Android 10 and later) | Yes |
 
 Apart from the optional notification and Yoga guard uses described here, Yoga does **not** read app content. It does not access your contacts, location, photos, microphone or camera.
+
+Step counts are read from the phone's step sensor, kept on the phone and never sent anywhere.
 
 ## Optional accessibility use: Yoga guard
 

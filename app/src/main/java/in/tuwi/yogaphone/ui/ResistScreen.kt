@@ -4,13 +4,13 @@ import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -18,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -30,12 +31,30 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import `in`.tuwi.yogaphone.guard.*
 import `in`.tuwi.yogaphone.resist.ResistanceLadder
 import `in`.tuwi.yogaphone.ui.theme.*
+import `in`.tuwi.yogaphone.walk.StepBank
+import `in`.tuwi.yogaphone.walk.StepRate
+import java.time.LocalDate
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
-fun ResistScreen(surface: GuardSurface, daily: GuardDaily, lastPassMinutes: Int?, onNotNow: () -> Unit, onPass: (Int) -> Unit) {
+fun ResistScreen(
+    surface: GuardSurface,
+    daily: GuardDaily,
+    lastPassMinutes: Int?,
+    stepBank: StepBank,
+    stepRate: StepRate,
+    dailyCapMinutes: Int?,
+    walkAvailable: Boolean,
+    permissionGranted: Boolean,
+    permissionDenied: Boolean,
+    walkingOnly: Boolean,
+    onNotNow: () -> Unit,
+    onPass: (Int) -> Unit,
+    onWalkPass: (Int) -> Unit,
+    onRequestPermission: () -> Unit,
+) {
     val passes = surface.family().sumOf { daily.passes[it] ?: 0 }
     val choices = ResistanceLadder.choices(passes)
     var minutes by rememberSaveable(surface) { mutableIntStateOf(ResistanceLadder.preselect(lastPassMinutes, choices)) }
@@ -63,23 +82,76 @@ fun ResistScreen(surface: GuardSurface, daily: GuardDaily, lastPassMinutes: Int?
             .padding(horizontal = ScreenMargin, vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(24.dp))
             YogaEyebrow(surface.shortName())
-            Text("Watch anyway?", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(top = 12.dp))
-            Box(Modifier.padding(vertical = 28.dp).size(176.dp), contentAlignment = Alignment.Center) {
-                ResistBreathingClock(!reducedMotion)
-                Text(if (remaining > 0) "$remaining" else "Breathe",
-                    style = if (remaining > 0) MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "lnum, tnum") else MaterialTheme.typography.headlineMedium,
-                    color = if (remaining > 0) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite; contentDescription = if (remaining > 0) "$remaining seconds" else "Ready" })
+            Text(if (walkingOnly) "Walk to earn it" else "Watch anyway?", style = MaterialTheme.typography.headlineLarge,
+                modifier = Modifier.padding(top = 12.dp))
+            if (!walkingOnly) {
+                Box(Modifier.padding(vertical = 28.dp).size(176.dp), contentAlignment = Alignment.Center) {
+                    ResistBreathingClock(!reducedMotion)
+                    Text(if (remaining > 0) "$remaining" else "Breathe",
+                        style = if (remaining > 0) MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "lnum, tnum") else MaterialTheme.typography.headlineMedium,
+                        color = if (remaining > 0) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite; contentDescription = if (remaining > 0) "$remaining seconds" else "Ready" })
+                }
+                Text("${ResistanceLadder.ordinal(passes + 1)} time today · blocked ${times(surface.family().sumOf { daily.blocks[it] ?: 0 })} · resisted ${times(surface.family().sumOf { daily.resisted[it] ?: 0 })}",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "lnum, tnum"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                Text("For how long?", modifier = Modifier.padding(top = 24.dp), style = MaterialTheme.typography.titleMedium)
+                YogaChipRow { choices.forEach { n -> YogaChip("$n min", minutes == n, { minutes = n }) } }
             }
-            Text("${ResistanceLadder.ordinal(passes + 1)} time today \u00b7 blocked ${times(surface.family().sumOf { daily.blocks[it] ?: 0 })} \u00b7 resisted ${times(surface.family().sumOf { daily.resisted[it] ?: 0 })}",
-                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "lnum, tnum"),
-                color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-            Text("For how long?", modifier = Modifier.padding(top = 24.dp), style = MaterialTheme.typography.titleMedium)
-            YogaChipRow { choices.forEach { n -> YogaChip("$n min", minutes == n, { minutes = n }) } }
             Spacer(Modifier.height(24.dp))
+            if (walkAvailable && !permissionDenied) {
+                WalkToEarnBlock(stepBank, stepRate, dailyCapMinutes, permissionGranted, onWalkPass, onRequestPermission)
+                Spacer(Modifier.height(16.dp))
+            }
             YogaPrimaryButton("Not now", onNotNow, Modifier.fillMaxWidth())
-            Spacer(Modifier.height(8.dp))
-            HoldToWatch(minutes, remaining == 0 && resumed, onPass)
+            if (!walkingOnly) {
+                Spacer(Modifier.height(8.dp))
+                HoldToWatch(minutes, remaining == 0 && resumed, onPass)
+            }
+        }
+    }
+}
+
+@Composable
+private fun WalkToEarnBlock(
+    storedBank: StepBank,
+    rate: StepRate,
+    cap: Int?,
+    permissionGranted: Boolean,
+    onUse: (Int) -> Unit,
+    onRequestPermission: () -> Unit,
+) {
+    val bank = storedBank.takeIf { it.date == LocalDate.now().toString() } ?: StepBank()
+    val progress = bank.progressToNext(rate)
+    val balance = bank.balance(rate, cap)
+    val earned = minOf(bank.earnedMinutes(rate), cap ?: Int.MAX_VALUE)
+    YogaCard(Modifier.fillMaxWidth()) {
+        Text("Walk to earn it", style = MaterialTheme.typography.titleLarge)
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(76.dp), contentAlignment = Alignment.Center) {
+                val outline = MaterialTheme.colorScheme.outlineVariant
+                val fill = MaterialTheme.colorScheme.primary
+                Canvas(Modifier.fillMaxSize().semantics { contentDescription = "${(progress.fraction * 100).toInt()} percent to the next block" }) {
+                    val stroke = 5.dp.toPx()
+                    drawCircle(outline, style = Stroke(stroke))
+                    // Direct sensor progress has no animation, including when reduced motion is enabled.
+                    drawArc(fill, -90f, 360f * progress.fraction, false, style = Stroke(stroke))
+                }
+                Text("${(progress.fraction * 100).toInt()}%", style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "lnum, tnum"))
+            }
+            Column(Modifier.padding(start = 16.dp).weight(1f)) {
+                Text(if (earned == 0) "Nothing earned yet" else "Feed bank: $balance min earned · ${(rate.minutesPerBlock - balance).coerceAtLeast(0)} min left",
+                    style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "lnum, tnum"))
+                val shownSteps = if (progress.stepsNeeded == 0L) rate.stepsPerBlock.toLong() else bank.stepsToday % rate.stepsPerBlock
+                Text("$shownSteps of ${rate.stepsPerBlock} steps", style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "lnum, tnum"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (!permissionGranted) {
+            YogaNote("Steps stay on this phone.")
+            YogaPrimaryButton("Count my steps", onRequestPermission, Modifier.fillMaxWidth())
+        } else if (balance >= rate.minutesPerBlock) {
+            YogaPrimaryButton("Use ${rate.minutesPerBlock} min", { onUse(rate.minutesPerBlock) }, Modifier.fillMaxWidth())
         }
     }
 }
@@ -115,9 +187,8 @@ private fun HoldToWatch(minutes: Int, enabled: Boolean, onPass: (Int) -> Unit) {
         Column(Modifier.padding(horizontal = 24.dp, vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("Hold to watch for $minutes min", style = MaterialTheme.typography.labelLarge,
                 color = if (enabled) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant)
-            // Direct progress, with no interpolating animation, also serves reduced motion.
             Canvas(Modifier.fillMaxWidth().padding(top = 6.dp).height(2.dp)) {
-                drawLine(color, androidx.compose.ui.geometry.Offset.Zero, androidx.compose.ui.geometry.Offset(size.width * progress, 0f), strokeWidth = size.height)
+                drawLine(color, Offset.Zero, Offset(size.width * progress, 0f), strokeWidth = size.height)
             }
         }
     }

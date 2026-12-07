@@ -95,6 +95,7 @@ class YogaGuardService : AccessibilityService() {
     private var passSuffix: String? = null
     private var timerView: PassTimerView? = null
     private var learningPro = false
+    private var walkCustomPro = false
     private var learningNow = false
     private var learningTickAt: Long? = null
     private var focusGate = LearningFocusGate()
@@ -145,8 +146,10 @@ class YogaGuardService : AccessibilityService() {
             urgentState = yoga.urgentAccessRepository.current()
             launch { yoga.urgentAccessRepository.state.collect { urgentState = it; requests.trySend(Unit) } }
             learningPro = ProGate.allows(ProFeature.LEARNING_VIDEOS, yoga.proRepository.current())
+            walkCustomPro = ProGate.allows(ProFeature.WALK_CUSTOM, yoga.proRepository.current())
             launch { yoga.proRepository.state.collect {
                 learningPro = ProGate.allows(ProFeature.LEARNING_VIDEOS, it)
+                walkCustomPro = ProGate.allows(ProFeature.WALK_CUSTOM, it)
                 if (!ProGate.allows(ProFeature.VALUE_OF_TIME, it) && !learningOn() && detected == null) hidePill()
                 restartTicker()
             } }
@@ -388,6 +391,7 @@ class YogaGuardService : AccessibilityService() {
     }
 
     private suspend fun update() {
+        yoga.walkRepository.sample()
         val now = SystemClock.elapsedRealtime()
         // Some launchers (e.g. Motorola) send no window-state event when Home is pressed:
         // confirm the app in the active window on every tick.
@@ -882,7 +886,9 @@ class YogaGuardService : AccessibilityService() {
         val available = if (surface == GuardSurface.WHATSAPP_STATUS) "Chats and calls still work" else "Regular videos still work"
         val count = (gate.daily.blocks[surface] ?: 0).let { if (it == 1) "once" else "$it times" }
         // Only where "Watch anyway" is not offered (strict mode): the card tap must never replace the way through.
-        val offerBreak = surface != GuardSurface.WHATSAPP_STATUS && isStrict(preferences, LocalDate.now()) &&
+        val strict = isStrict(preferences, LocalDate.now())
+        val walkThrough = strict && walkCustomPro && preferences.walkEnabled && preferences.walkingOnly && yoga.walkRepository.isAvailable
+        val offerBreak = surface != GuardSurface.WHATSAPP_STATUS && strict && !walkThrough &&
             `in`.tuwi.yogaphone.ui.BreakSuggestionLedger.claim(this, "guard")
         val detail = "$available \u00b7 Blocked $count today" + if (offerBreak) "\nPlan a break for a movie night" else ""
         card = cardLabel(headline, detail)
@@ -903,9 +909,8 @@ class YogaGuardService : AccessibilityService() {
                 keepVisible(8_000)
                 return@let
             }
-            val strict = isStrict(preferences, LocalDate.now())
             fun watchAnyway() {
-                if (card !== view || strict) return
+                if (card !== view || (strict && !walkThrough)) return
                 addWatchAnyway(view, overlayTokens.accent.toArgb(), dp(48)) {
                     startActivity(Intent(this, `in`.tuwi.yogaphone.ResistActivity::class.java)
                         .putExtra(`in`.tuwi.yogaphone.ResistActivity.EXTRA_SURFACE, surface.name)
@@ -914,7 +919,8 @@ class YogaGuardService : AccessibilityService() {
                 }
                 keepVisible(6_000)
             }
-            if (strict || gate.daily.blocks.values.sum() == 1) {
+            if (walkThrough) watchAnyway()
+            else if (strict || gate.daily.blocks.values.sum() == 1) {
                 addBlockIntroduction(scope, yoga, view, surface, overlayTokens.accent.toArgb(),
                     isCurrent = { card === view }, keepVisible = { keepVisible(8_000) },
                     onUnavailable = { watchAnyway() })

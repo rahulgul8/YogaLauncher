@@ -27,6 +27,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import `in`.tuwi.yogaphone.usage.UsageViewModel
 import `in`.tuwi.yogaphone.usage.UsageNotifications
 import `in`.tuwi.yogaphone.ui.UsageDashboardScreen
@@ -315,6 +316,7 @@ class MainActivity : ComponentActivity() {
         (application as YogaApplication).proRepository.onResume()
         (application as YogaApplication).reviewController.recordHomeResume()
         (application as YogaApplication).updateController.onHomeResume(this)
+        lifecycleScope.launch { (application as YogaApplication).walkRepository.sample() }
     }
 
     override fun onStart() {
