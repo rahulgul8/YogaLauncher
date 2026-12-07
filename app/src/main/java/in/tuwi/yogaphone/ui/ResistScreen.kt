@@ -204,7 +204,7 @@ private fun ResistBreathingClock(animated: Boolean) {
         val radius = size.minDimension / 2
         drawCircle(outline, radius = radius, style = Stroke(width = 1.dp.toPx()))
         drawCircle(outline.copy(alpha = .45f), radius = radius * scale, style = Stroke(width = 2.dp.toPx()))
-        drawLine(hand, center, center.copy(y = center.y - radius * .66f), strokeWidth = 1.6.dp.toPx())
-        drawCircle(hand, radius = 3.dp.toPx(), center = center)
+        // The hand stays above the middle, where the count and "Breathe" sit.
+        drawLine(hand, center.copy(y = center.y - radius * .46f), center.copy(y = center.y - radius * .74f), strokeWidth = 1.6.dp.toPx())
     }
 }

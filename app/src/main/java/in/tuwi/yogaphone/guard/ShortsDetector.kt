@@ -70,12 +70,14 @@ object ShortsDetector {
 
     /**
      * Returns a cheap, non-reversible fingerprint of the first few text nodes under the current pager.
+     * YouTube 21.47 has no text views there, only plain views with a description, so those stand in.
      * The source text is released with the accessibility tree and is never returned, stored, or logged.
      */
     fun fingerprint(packageName: String, root: NodeView, surface: GuardSurface): String {
         var visited = 0
         fun collect(container: NodeView): String {
             val texts = linkedSetOf<String>()
+            val descriptions = linkedSetOf<String>()
             var collectedVisited = 0
             fun visit(node: NodeView, depth: Int, ownsNode: Boolean) {
                 try {
@@ -84,6 +86,9 @@ object ShortsDetector {
                     if (node.className == "android.widget.TextView") {
                         (node.text ?: node.contentDescription)?.toString()?.trim()
                             ?.takeIf(String::isNotEmpty)?.let(texts::add)
+                    } else if (node.className == "android.view.View" && descriptions.size < 4) {
+                        // Buttons are left out: their labels (like counts) change while one video plays.
+                        node.contentDescription?.toString()?.trim()?.takeIf(String::isNotEmpty)?.let(descriptions::add)
                     }
                     for (index in 0 until node.childCount.coerceAtMost(200)) {
                         if (collectedVisited >= 200 || texts.size >= 4) break
@@ -94,7 +99,7 @@ object ShortsDetector {
                 }
             }
             visit(container, 0, false)
-            return texts.takeIf { it.isNotEmpty() }
+            return texts.ifEmpty { descriptions }.takeIf { it.isNotEmpty() }
                 ?.joinToString("\u001f")
                 ?.hashCode()
                 ?.let(Integer::toHexString)

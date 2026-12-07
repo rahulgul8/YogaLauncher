@@ -64,7 +64,7 @@ fun UpdatePrompt(activity: MainActivity, controller: UpdateController) {
         }
         whatsNew?.let { ui ->
             HomePromptLine(
-                text = "New in ${ui.entry.versionName} ·",
+                text = "New in ${ui.entry.versionName}",
                 action = "See what's new",
                 onAction = { sheetEntry = ui.entry; controller.markWhatsNewSeen() },
                 onLongPress = controller::markWhatsNewSeen,

@@ -982,12 +982,11 @@ class YogaGuardService : AccessibilityService() {
     override fun onDestroy() {
         connected = false
         if (registered) unregisterReceiver(screenReceiver)
-        runCatching {
-            runBlocking(Dispatchers.IO) {
-                yoga.quietRepository.setUrgentGreyscale(false)
-                UsageNotifications(this@YogaGuardService).cancelUrgentReminders()
-            }
-        }
+        // Never wait here: the greyscale check reads Pro state, which is loaded on the main thread, so
+        // blocking that thread hung the app until Android killed it.
+        val quiet = yoga.quietRepository
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { runCatching { quiet.setUrgentGreyscale(false) } }
+        runCatching { UsageNotifications(this).cancelUrgentReminders() }
         counterSounds?.release(); counterSounds = null
         scope.cancel(); requests.close(); hidePill(); hideCard(); hideTimer(); super.onDestroy()
     }

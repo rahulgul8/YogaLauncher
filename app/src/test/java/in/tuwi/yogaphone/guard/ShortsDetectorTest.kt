@@ -6,8 +6,8 @@ import org.junit.Test
 class ShortsDetectorTest {
     private class Node(override val viewId: String? = null, override val text: CharSequence? = null,
         override val className: String? = null,
-        val children: List<Node> = emptyList()) : NodeView {
-        override val contentDescription: CharSequence? = null
+        val children: List<Node> = emptyList(),
+        override val contentDescription: CharSequence? = null) : NodeView {
         override val childCount get() = children.size
         var recycled = false
         override fun child(index: Int) = children[index]
@@ -95,4 +95,16 @@ class ShortsDetectorTest {
         assertTrue(root.recycled && pager.recycled && author.recycled && caption.recycled)
     }
 
+    @Test fun describedViewsStandInWhenThePagerHasNoTextViews() {
+        fun print(title: String, likes: String): String {
+            val pager = Node("com.google.android.youtube:id/reel_recycler", children = listOf(
+                Node(className = "android.widget.Button", contentDescription = likes),
+                Node(className = "android.view.View", contentDescription = title)))
+            return ShortsDetector.fingerprint("com.google.android.youtube", Node(children = listOf(pager)), GuardSurface.YOUTUBE)
+        }
+        assertTrue(print("First video", "10 likes").isNotBlank())
+        assertEquals(print("First video", "10 likes"), print("First video", "11 likes"))
+        assertNotEquals(print("First video", "10 likes"), print("Second video", "10 likes"))
+        assertFalse(print("First video", "10 likes").contains("First video"))
+    }
 }

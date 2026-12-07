@@ -1,5 +1,6 @@
 package `in`.tuwi.yogaphone.ui
 
+import androidx.compose.foundation.layout.imePadding
 import `in`.tuwi.yogaphone.pro.*
 import android.content.Intent
 import android.Manifest
@@ -106,7 +107,8 @@ fun GuardSettingsScreen(prefs: GuardPrefs, timeValueEnabled: Boolean, onValueOfT
         }
     }
 
-    YogaScreen("Shorts, Status and live time value", onBack) {
+    ResizeForKeyboard()
+    YogaScreen("Shorts, Status and live time value", onBack, Modifier.imePadding()) {
         item {
             YogaRow("Yoga guard · ${if (enabled) "on" else "off"}", summary = "Optional accessibility service for live time value and Shorts, Reels and Status blocking")
             YogaTextButton(if (enabled) "Manage Yoga guard" else "Enable Yoga guard", {
@@ -299,4 +301,19 @@ private fun NightShopSettings(yoga: YogaApplication) {
         if (topic != null) YogaChip("Turn off", false, onClick = { save("") })
     }
     YogaNote("After the way through, YouTube opens a search and Instagram a hashtag for this topic. An experiment: see whether your feed follows.")
+}
+
+/**
+ * Without this Android slides the whole window up to show a focused field, and the screen runs under the
+ * status bar. Only while the screen is open: other screens keep their own keyboard behaviour.
+ */
+@Composable
+private fun ResizeForKeyboard() {
+    val window = (LocalContext.current as? android.app.Activity)?.window ?: return
+    DisposableEffect(window) {
+        val before = window.attributes.softInputMode
+        window.setSoftInputMode((before and android.view.WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST.inv()) or
+            @Suppress("DEPRECATION") android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        onDispose { window.setSoftInputMode(before) }
+    }
 }

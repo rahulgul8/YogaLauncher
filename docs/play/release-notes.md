@@ -2,6 +2,17 @@
 
 One section per version code. Each language goes in its own tag; 500 characters at most.
 
+## 1.10 (12)
+
+```
+<en-US>
+New: the night shop. A blocked Short now meets a sleepy shopkeeper: a few cards about your day, then knock three times, or choose Later.
+Walk to earn your way through: 500 steps for 10 minutes.
+A shorter welcome, an evening ledger, and a morning forecast of tricky hours.
+Fixed: the Shorts count stuck at 0, floating Shorts that played on after time was up, and a freeze when the guard stopped.
+</en-US>
+```
+
 ## 1.9 (11)
 
 ```
