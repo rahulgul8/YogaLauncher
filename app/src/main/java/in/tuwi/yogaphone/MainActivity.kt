@@ -723,6 +723,7 @@ private fun LauncherNavigation(
                         `in`.tuwi.yogaphone.ui.MorningNote(yoga)
                         `in`.tuwi.yogaphone.ui.shop.MorningWeather(yoga)
                         `in`.tuwi.yogaphone.ui.shop.EveningLedger(yoga)
+                        if (BuildConfig.NINE_NINE) `in`.tuwi.yogaphone.ui.nine.NineNineLine(yoga)
                         `in`.tuwi.yogaphone.ui.IntentionPrompt()
                         UpdatePrompt(activity, yoga.updateController)
                         `in`.tuwi.yogaphone.ui.HomeBreakStatus(focusState.activeBreak, focusState.now) {

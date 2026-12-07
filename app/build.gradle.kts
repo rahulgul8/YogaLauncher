@@ -22,6 +22,8 @@ android {
         buildConfigField("boolean", "GUARD", "false")
         // Fake introduction evidence from an adb intent extra (IntroSignalsReader.setPreview). Never in release.
         buildConfigField("boolean", "INTRO_PREVIEW", "false")
+        // 9:09 (ADR 0022) stays off until the founder turns it on; try it with -PnineNine=true.
+        buildConfigField("boolean", "NINE_NINE", (project.findProperty("nineNine") == "true").toString())
     }
 
     // Yoga guard (accessibility service). Debug and profile builds always have it. Set this false to leave it
