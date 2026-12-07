@@ -127,7 +127,7 @@ fun OnboardingScreen(
     var pace by rememberSaveable { mutableStateOf(Pace.BALANCED) }
     val goals = remember { mutableStateListOf<String>() }
     LaunchedEffect(Unit) { goals.addAll(app.timeFor.goals.first().filterNot { it in goals }) }
-    val steps = onboardingSteps(initial.previousVersion, replay, customise, breaksAvailable = actions.planBreak != null)
+    val steps = onboardingSteps(initial.previousVersion, replay, customise, blocksAvailable = guardAvailable)
     var current by rememberSaveable { mutableStateOf(steps.first()) }
     val step = if (current in steps) current else steps.firstOrNull { it.ordinal > current.ordinal } ?: Step.PROMISE
     LaunchedEffect(step) { current = step }
@@ -156,35 +156,30 @@ fun OnboardingScreen(
             modifier = Modifier.weight(1f),
             label = "onboarding",
         ) { shown ->
-            val contentModifier = if (shown == Step.ALLOWANCE || shown == Step.FEEL) Modifier.fillMaxSize()
+            val contentModifier = if (shown == Step.ALLOWANCE) Modifier.fillMaxSize()
                     else Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             Column(contentModifier) {
                 when (shown) {
-                    Step.HELLO -> HelloStep(next)
-                    Step.WHAT_FOR -> WhatForStep(goals) { scope.launch { app.timeFor.setGoals(goals.toList()) } }
                     Step.MIRROR -> MirrorStep(ui, usage, usageGranted)
+                    Step.BLOCKS -> FeedStep(usage, youtube, instagram, whatsapp)
                     Step.PACE -> PaceStep(pace, average, { pace = it }, { customise = true; current = Step.ALLOWANCE })
                     Step.ALLOWANCE -> AllowanceStep(ui, usage, isDistracting, isEssential, initial, actions)
                     Step.NUDGES -> InterventionsStep(initial, actions)
-                    Step.FEEL -> FeelStep(next)
-                    Step.BREAKS -> BreaksStep(actions)
-                    Step.YOURS -> YoursStep(ui, usage, usageGranted, actions)
-                    Step.SWITCH_ON -> SwitchOnStep(usage, youtube, instagram, whatsapp, guardAvailable, pace)
+                    Step.HOME -> HomeStep(pace)
                     Step.PROMISE -> PromiseStep(goals, pace, average, initial.allowanceMinutes, actions.finish)
                 }
             }
         }
-        // The first and last screens finish with a hold, not a button; the pace step applies its plan on Continue.
+        // The last screen finishes with a hold, not a button; the pace step applies its plan on Continue.
         Row(
             Modifier.fillMaxWidth().padding(horizontal = ScreenMargin).heightIn(min = 52.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (index > 0) YogaTextButton("Back", { current = steps[index - 1] }, muted = true) else Spacer(Modifier.width(1.dp))
-            if (step != Step.HELLO && step != Step.PROMISE) YogaPrimaryButton("Continue", {
+            if (step != Step.PROMISE) YogaPrimaryButton("Continue", {
                 if (step == Step.PACE && !customise) applyPace(pacePlan(pace, average.first, average.second), initial, actions)
                 if (step == Step.PACE) scope.launch { app.timeFor.setPace(pace.name) }
-                if (step == Step.WHAT_FOR) scope.launch { app.timeFor.setGoals(goals.toList()) }
                 next()
             })
         }
@@ -237,49 +232,7 @@ private fun ColumnScope.StepTitle(title: String, body: String? = null) {
 private fun reducedMotion(context: Context) =
     runCatching { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false)
 
-/** 1 · Hello: a tiny bodily commitment, and the first taste of "hold to open". */
-@Composable
-private fun ColumnScope.HelloStep(onBegin: () -> Unit) {
-    val context = LocalContext.current
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) { while (true) { delay(1_000); now = System.currentTimeMillis() } }
-    OnboardingImage(R.drawable.onboarding_welcome)
-    Box(Modifier.padding(horizontal = ScreenMargin)) { BrandClock(now, onClick = {}, onLongClick = {}) }
-    StepTitle("Your phone, on your terms.", "A calm home that gives you time back.")
-    Spacer(Modifier.weight(1f))
-    HoldToActionButton("Hold to begin", "Begin", enabled = true, reducedMotion = reducedMotion(context), holdMillis = 1_000,
-        onHeld = onBegin, modifier = Modifier.padding(horizontal = ScreenMargin, vertical = 12.dp))
-}
-
-private val TIME_FOR_CHOICES = listOf("Read", "Family", "Sleep", "Learn", "Move", "Create", "Rest")
-
-/** 2 · What for: turns the reason someone came into a goal everything else points back to. */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ColumnScope.WhatForStep(goals: MutableList<String>, onChanged: () -> Unit) {
-    var custom by rememberSaveable { mutableStateOf("") }
-    StepTitle("With an hour back each day, you'd…", "Pick up to three.")
-    val choices = (TIME_FOR_CHOICES + goals.filterNot { it in TIME_FOR_CHOICES })
-    androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = ScreenMargin, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        choices.forEach { choice ->
-            val selected = choice in goals
-            YogaChip(choice, selected, onClick = {
-                if (selected) goals.remove(choice) else if (goals.size < 3) goals.add(choice)
-                onChanged()
-            })
-        }
-    }
-    YogaTextField(custom, { custom = it.take(30) }, label = "", placeholder = "Something else",
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = {
-            val value = custom.trim().replaceFirstChar { it.uppercase() }
-            if (value.isNotEmpty() && value !in goals && goals.size < 3) { goals.add(value); onChanged() }
-            custom = ""
-        }))
-}
-
-/** 3 · The mirror: Usage Access, then the week, then the year view. Hope after awareness, never blame. */
+/** 1 · The mirror: Usage Access, then the week, then the year view. Hope after awareness, never blame. */
 @Composable
 private fun ColumnScope.MirrorStep(ui: MainUiState, usage: UsageUiState, granted: Boolean) {
     if (!granted) {
@@ -308,7 +261,7 @@ private fun ColumnScope.MirrorStep(ui: MainUiState, usage: UsageUiState, granted
     }
 }
 
-/** 4 · Pick your pace: one decision instead of six; Customise opens the detailed steps. */
+/** 3 · Pick your pace: one decision instead of six; Customise opens the detailed steps. */
 @Composable
 private fun ColumnScope.PaceStep(pace: Pace, average: Pair<Double, Int>, onPick: (Pace) -> Unit, onCustomise: () -> Unit) {
     StepTitle("Pick your pace.", "Change it any time in Settings.")
@@ -340,73 +293,16 @@ private fun ColumnScope.PaceStep(pace: Pace, average: Pair<Double, Int>, onPick:
     YogaTextButton("Customise", onCustomise, Modifier.padding(horizontal = TextButtonInset), muted = true)
 }
 
-/** 5 · Feel it: the real pause on a pretend app, so the first real one is familiar. Nothing is recorded. */
+/** 2 · Turn off the feed: the one thing Yoga does that the phone can't. Shown only when guard can act. */
 @Composable
-private fun ColumnScope.FeelStep(onDone: () -> Unit) {
-    val context = LocalContext.current
-    val guardPrefs = (context.applicationContext as YogaApplication).guardPrefs
-    val guard by guardPrefs.preferences.collectAsState(initial = GuardPreferences())
-    val scope = rememberCoroutineScope()
-    var tried by rememberSaveable { mutableStateOf(false) }
-    var outcome by rememberSaveable { mutableStateOf<String?>(null) }
-    if (!tried) {
-        StepTitle("Feel it.", "This is what opening a distracting app will be like.")
-        Surface(onClick = { tried = true }, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier.padding(horizontal = ScreenMargin, vertical = 16.dp).fillMaxWidth()) {
-            Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(YogaIcons.App, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
-                Spacer(Modifier.width(16.dp))
-                Text("Tap to open “Instagram”", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
-            }
-        }
-        Text("Choose how the Shorts counter feels", style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(horizontal = ScreenMargin, vertical = 8.dp))
-        CounterStylePicker(guard.style, guard.sound,
-            onStyle = { value -> scope.launch { guardPrefs.update { it.copy(style = value) } } },
-            onSound = { value -> scope.launch { guardPrefs.update { it.copy(sound = value) } } })
-        outcome?.let { DoneLine(it) }
-        return
-    }
-    val pretend = remember { AppModel("Instagram", "demo.instagram", null, android.os.Process.myUserHandle(), isDistracting = true) }
-    Box(Modifier.weight(1f)) {
-        MindfulDelayScreen(
-            app = pretend, seconds = 5, duringFocus = false, costLine = "A practice run. Nothing opens.", allowanceLine = null,
-            resistedToday = 0, choices = listOf(5, 10, 15), preselected = 10, recentPurposes = listOf("Reply to a message", "A short break"),
-            onContinue = { _, _ -> tried = false; outcome = "That's all: a moment to choose."; onDone() },
-            onGoBack = { tried = false; outcome = "Going back counts as a win." },
-            demo = true,
-        )
-    }
+private fun ColumnScope.FeedStep(usage: UsageUiState, youtube: Boolean, instagram: Boolean, whatsapp: Boolean) {
+    StepTitle("Turn off the feed.", "Keep the app. YouTube, Instagram and WhatsApp still work.")
+    BlocksStep(usage, youtube, instagram, whatsapp)
 }
 
-/** 6 · Breaks are allowed: freedom planned in, so it never feels like a cage. Shown once planned breaks exist. */
+/** 4 · Make it home (optional): one checklist, each row asking only when tapped. */
 @Composable
-private fun ColumnScope.BreaksStep(actions: OnboardingActions) {
-    var planned by rememberSaveable { mutableStateOf<String?>(null) }
-    StepTitle("Breaks are allowed.", "Want a movie night? Plan it ahead, and Yoga steps aside.")
-    YogaChipRow(Modifier.padding(top = 8.dp)) {
-        BreakSlot.entries.forEach { slot ->
-            YogaChip(slot.label, planned == slot.label, onClick = { planned = slot.label; actions.planBreak?.invoke(slot) })
-        }
-    }
-    planned?.let { DoneLine("Planned: $it") } ?: YogaNote("Or plan one later from Focus settings.")
-}
-
-/** 7 · Make it yours: look, home display and icons on one screen. */
-@Composable
-private fun ColumnScope.YoursStep(ui: MainUiState, usage: UsageUiState, usageGranted: Boolean, actions: OnboardingActions) {
-    LookStep(ui, actions)
-    DisplayStep(usage, usageGranted, actions)
-    actions.setShowIcons?.let { set ->
-        var icons by remember { mutableStateOf(true) }
-        YogaSwitchRow("App icons", icons, { icons = it; set(it) }, summary = "Small monochrome icons beside app names")
-    }
-}
-
-/** 8 · Switch it on: one checklist, each row asking only when tapped. */
-@Composable
-private fun ColumnScope.SwitchOnStep(usage: UsageUiState, youtube: Boolean, instagram: Boolean, whatsapp: Boolean,
-    guardAvailable: Boolean, pace: Pace) {
+private fun ColumnScope.HomeStep(pace: Pace) {
     val context = LocalContext.current
     val app = context.applicationContext as YogaApplication
     val scope = rememberCoroutineScope()
@@ -417,7 +313,7 @@ private fun ColumnScope.SwitchOnStep(usage: UsageUiState, youtube: Boolean, inst
     val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notifications = it }
     val modes = rememberOnResume { `in`.tuwi.yogaphone.quiet.GreyMode.hasAccess(context) }
     LaunchedEffect(modes) { if (modes && pace == Pace.STRONG) app.quietRepository.setDeviceWide(true) }
-    StepTitle("Switch it on.", "Each one asks Android once. Later is fine too.")
+    StepTitle("Make Yoga your home.", "Optional. The blocks work either way.")
     if (isDefault) DoneLine("Yoga is your home screen")
     else YogaRow("Make Yoga your home", summary = "Switch back any time",
         onClick = { runCatching { homeLauncher.launch(defaultHomeIntent(context)) } })
@@ -429,13 +325,9 @@ private fun ColumnScope.SwitchOnStep(usage: UsageUiState, youtube: Boolean, inst
         else YogaRow("Let the phone turn grey", summary = "Android Modes access · silences nothing",
             onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) } })
     }
-    if (guardAvailable) {
-        YogaSection("Shorts, Reels and Status")
-        BlocksStep(usage, youtube, instagram, whatsapp, compact = true)
-    }
 }
 
-/** 9 · The promise: a small commitment, then home. */
+/** 5 · The promise: a small commitment, then home. */
 @Composable
 private fun ColumnScope.PromiseStep(goals: List<String>, pace: Pace, average: Pair<Double, Int>, currentAllowance: Int?, onCommit: () -> Unit) {
     val context = LocalContext.current
@@ -570,15 +462,6 @@ private fun formatAllowance(minutes: Int): String = when {
 }
 
 @Composable
-private fun ColumnScope.DisplayStep(usage: UsageUiState, usageGranted: Boolean, actions: OnboardingActions) {
-    StepTitle("How should today look?", "Your usage, right on home.")
-    // Real numbers once there are any; until then the picker labels its previews "Sample".
-    val numbers = if (usageGranted && usage.snapshot.available)
-        homeUsageNumbers(usage.snapshot, usage.rules, java.time.LocalDate.now()) else null
-    HomeDisplayPicker(usage.preferences.homeStyle, numbers, actions.setHomeStyle)
-}
-
-@Composable
 private fun ColumnScope.InterventionsStep(initial: OnboardingInitial, actions: OnboardingActions) {
     val app = LocalContext.current.applicationContext as YogaApplication
     val scope = rememberCoroutineScope()
@@ -604,17 +487,6 @@ private fun ColumnScope.InterventionsStep(initial: OnboardingInitial, actions: O
     if (pauseFeedback) FeedbackQuestion(FeedbackFeature.PAUSE, listOf("Too slow", "Annoying", "Didn't help")) { pauseFeedback = false }
     YogaSwitchRow("Turn grey past my limit", grey, { grey = it; actions.setGreyOverLimit(it) },
         summary = "Colour returns tomorrow")
-}
-
-@Composable
-private fun ColumnScope.LookStep(ui: MainUiState, actions: OnboardingActions) {
-    var theme by remember { mutableStateOf(ui.preferences.themeMode) }
-    var palette by remember { mutableStateOf(ui.preferences.palette) }
-    StepTitle("Choose your look.")
-    `in`.tuwi.yogaphone.ui.theme.PalettePicker(palette, theme, { palette = it; actions.setPalette(it) })
-    YogaChipRow(Modifier.padding(top = 8.dp)) {
-        ThemeModeChoices.forEach { (mode, label) -> YogaChip(label, theme == mode, { theme = mode; actions.setTheme(mode) }) }
-    }
 }
 
 private const val YOUTUBE = "com.google.android.youtube"
