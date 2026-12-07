@@ -211,6 +211,8 @@ fun GuardSettingsScreen(prefs: GuardPrefs, timeValueEnabled: Boolean, onValueOfT
                 }
             }
         }
+        item { YogaSection("The night shop") }
+        item { NightShopSettings(yoga) }
         GuardSurface.entries.forEach { surface ->
             val setting = p.surface(surface)
             val label = when (surface) {
@@ -261,3 +263,40 @@ fun GuardSettingsScreen(prefs: GuardPrefs, timeValueEnabled: Boolean, onValueOfT
 }
 
 private fun resisted(daily: GuardDaily, today: String) = daily.resisted.takeIf { daily.date == today }.orEmpty().values.sum()
+
+@Composable
+private fun NightShopSettings(yoga: YogaApplication) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val shopOn by yoga.shopPrefs.enabled.collectAsState(initial = true)
+    YogaSwitchRow("The night shop", shopOn, { value -> scope.launch { yoga.shopPrefs.setEnabled(value) } },
+        summary = "A sleepy keeper, a short feed about you, and three knocks for the way through")
+    if (!shopOn) return
+    val learn by yoga.learnPrefs.settings.collectAsState(initial = `in`.tuwi.yogaphone.learn.LearnSettings())
+    YogaSection("Learn while you wait")
+    YogaChipRow {
+        YogaChip("Off", learn.script == null, onClick = { scope.launch { yoga.learnPrefs.setScript(null) } })
+        `in`.tuwi.yogaphone.learn.LearnScript.entries.forEach { script ->
+            YogaChip(script.label, learn.script == script, onClick = { scope.launch { yoga.learnPrefs.setScript(script) } })
+        }
+    }
+    YogaSwitchRow("Quick sums", learn.sums, { value -> scope.launch { yoga.learnPrefs.setSums(value) } })
+    val topic by yoga.retrainPrefs.topic.collectAsState(initial = null)
+    var draft by remember(topic) { mutableStateOf(topic.orEmpty()) }
+    val recent = rememberRecentEntries("retrain_topic")
+    fun save(value: String) {
+        val clean = value.trim()
+        draft = clean
+        scope.launch { yoga.retrainPrefs.setTopic(clean.ifBlank { null }) }
+        if (clean.isNotBlank()) recordRecentEntry(context, "retrain_topic", recent, clean)
+    }
+    YogaTextField(draft, { draft = it.take(40) }, "Way through opens a topic (experiment)", placeholder = "guitar, cooking, chess…",
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { save(draft) }))
+    YogaChipRow {
+        recent.value.filter { !it.equals(draft, true) }.take(3).forEach { r -> YogaChip(r, false, onClick = { save(r) }) }
+        if (draft.trim() != topic.orEmpty()) YogaChip("Save", false, onClick = { save(draft) })
+        if (topic != null) YogaChip("Turn off", false, onClick = { save("") })
+    }
+    YogaNote("After the way through, YouTube opens a search and Instagram a hashtag for this topic. An experiment: see whether your feed follows.")
+}

@@ -113,7 +113,7 @@ fun ResistScreen(
 }
 
 @Composable
-private fun WalkToEarnBlock(
+internal fun WalkToEarnBlock(
     storedBank: StepBank,
     rate: StepRate,
     cap: Int?,
