@@ -1,6 +1,6 @@
 # 0020. Funnel steps, recorded on the phone
 
-Date: 7 December 2026. Status: **part 1 accepted** (recording on the phone). Part 2 (sending) waits on the founder's decision.
+Date: 7 December 2026. Status: **accepted**. Part 1 (recording on the phone) is built. Part 2 was decided by the founder on 7 Dec 2026: D now, then A at the first public release.
 
 ## Context
 The commercial audit (`docs/research/commercial-audit-2026-12.md`, P2) found that Yoga can't see any of these:
@@ -23,7 +23,7 @@ Yoga records a fixed list of funnel steps on the phone (`analytics/Funnel.kt`, `
 - **A `FunnelSink` is the only way out, and none is installed**, so the privacy policy stays true as written.
 - **Steps waiting to be sent are kept** (`unsent`). A sink added later delivers the history from the first install of that version onward.
 
-## Part 2 (open): how steps leave the phone
+## Part 2: how steps leave the phone (decided: D now, A at the first public release)
 | Option | Data volume | Privacy promise | Work |
 |---|---|---|---|
 | A. Opt-in "Share anonymous setup steps" toggle with a tiny Firebase endpoint (counts only, no IDs) | Low (opt-in) | Policy gains one optional, off-by-default line | Endpoint (function in yogaphone-c3901) + toggle + Data safety "App interactions, optional" |
