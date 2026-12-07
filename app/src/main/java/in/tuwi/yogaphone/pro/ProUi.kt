@@ -50,6 +50,7 @@ fun ProScreen(repository: ProRepository, onBack: () -> Unit) {
     val message by repository.message.collectAsState()
     var selected by remember { mutableStateOf(ProPlan.YEARLY) }
     val activity = LocalContext.current as Activity
+    LaunchedEffect(Unit) { (activity.application as? `in`.tuwi.yogaphone.YogaApplication)?.funnel?.mark(`in`.tuwi.yogaphone.analytics.FunnelStep.PAYWALL_SEEN) }
     val product = products.firstOrNull { it.plan == selected }
     YogaScreen("Yoga Pro", onBack, eyebrow = "More room for what matters") {
         if (state.entitlement == Entitlement.PRO) {

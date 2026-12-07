@@ -534,7 +534,15 @@ private fun LauncherNavigation(
         homeAskedAt = android.os.SystemClock.elapsedRealtime(); homeAskFromButton = fromButton
         runCatching { homeRoleLauncher.launch(defaultHomeIntent(context)) }
     }
-    LaunchedEffect(resumed) { if (resumed) isDefault = isDefaultHome(context) }
+    LaunchedEffect(resumed) {
+        if (resumed) {
+            isDefault = isDefaultHome(context)
+            val funnel = (context.applicationContext as YogaApplication).funnel
+            funnel.active()
+            if (isDefault) funnel.mark(`in`.tuwi.yogaphone.analytics.FunnelStep.DEFAULT_HOME)
+            if (`in`.tuwi.yogaphone.usage.UsageAccess.granted(context)) funnel.mark(`in`.tuwi.yogaphone.analytics.FunnelStep.USAGE_ACCESS)
+        }
+    }
     // Ask once, after setup, if Yoga isn't the home app yet. The home banner covers later visits.
     LaunchedEffect(resumed, uiState.isLoading, insightsPrefs?.onboardingVersion) {
         val onboarded = (insightsPrefs?.onboardingVersion ?: 0) >= ONBOARDING_VERSION
@@ -931,7 +939,7 @@ private fun LauncherNavigation(
                         focusViewModel.saveBreak(`in`.tuwi.yogaphone.focus.BreakDraft(name = slot.breakName, startMillis = start, endMillis = end))
                     },
                     setShowIcons = viewModel::setShowAppIcons,
-                    finish = { scope.launch { insights.setOnboardingVersion(ONBOARDING_VERSION) }; navController.returnHome() },
+                    finish = { scope.launch { insights.setOnboardingVersion(ONBOARDING_VERSION) }; yoga.funnel.mark(`in`.tuwi.yogaphone.analytics.FunnelStep.ONBOARDING_DONE); navController.returnHome() },
                 ),
             )
         }

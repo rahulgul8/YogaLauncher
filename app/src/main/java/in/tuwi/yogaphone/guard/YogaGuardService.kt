@@ -133,6 +133,7 @@ class YogaGuardService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         connected = true
+        yoga.funnel.mark(`in`.tuwi.yogaphone.analytics.FunnelStep.GUARD_ON); yoga.funnel.active()
         refreshPackageRoles()
         val filter = IntentFilter().apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT) }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenReceiver, filter, RECEIVER_NOT_EXPORTED)
@@ -541,6 +542,7 @@ class YogaGuardService : AccessibilityService() {
         val focusAction = focusGate.evaluate(focusDecision != YouTubeFocusAction.ALLOW, now)
         updateLearningClock(now, learningNow, today())
         if (token != generation || !serviceActive()) return
+        if (action != GateAction.NONE) yoga.funnel.mark(`in`.tuwi.yogaphone.analytics.FunnelStep.FIRST_BLOCK)
         val effectiveAction = if (action != GateAction.NONE) action else focusAction
         if (effectiveAction != GateAction.NONE) {
             if (action != GateAction.NONE) {

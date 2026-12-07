@@ -26,6 +26,7 @@ class YogaApplication : Application() {
     val introActions by lazy { `in`.tuwi.yogaphone.intro.IntroActions(this) }
     val introStore by lazy { `in`.tuwi.yogaphone.intro.IntroStore(this) }
     val introSignals by lazy { `in`.tuwi.yogaphone.intro.IntroSignalsReader(this) }
+    val funnel by lazy { `in`.tuwi.yogaphone.analytics.FunnelStore(this) }
     val guardPrefs by lazy { `in`.tuwi.yogaphone.guard.GuardPrefs(this) }
     val learningPrefs by lazy { `in`.tuwi.yogaphone.guard.LearningPrefs(this) }
     val usagePrefs by lazy { UsagePrefs(this) }
@@ -35,6 +36,7 @@ class YogaApplication : Application() {
     val wallpaperController by lazy { `in`.tuwi.yogaphone.wallpaper.WallpaperController(this) }
     override fun onCreate() {
         super.onCreate(); YogaCrashHandler.install(filesDir); proRepository; UsageWorker.schedule(this)
+        funnel.mark(`in`.tuwi.yogaphone.analytics.FunnelStep.OPENED)
         `in`.tuwi.yogaphone.wallpaper.WallpaperController.schedule(this)
         // A new look or light/dark choice re-renders the wallpaper once; unchanged lines are skipped by the controller.
         kotlinx.coroutines.MainScope().launch {
