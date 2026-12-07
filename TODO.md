@@ -46,6 +46,17 @@ Audit: [docs/research/commercial-audit-2026-12.md](docs/research/commercial-audi
 - [ ] **P10. Hide from the default experience** (C1): profiles, widgets, extra counter styles, value of time.
 - [ ] **P11. India price test** (founder): ₹499/year, ₹99/month, ₹1,499 lifetime against today's ₹999/₹149/₹2,499, once traffic exists. Also test a Play introductory offer (low first month, then full price); minimalist phone's India price range starts at ₹24.90, which fits an offer like that (see the audit, §13).
 
+## W. Earn your scroll (wow factor) [~] merged in 2a0516c; phone check left
+
+Walk to earn the way through: 500 steps = 10 min by default, on-device step counter (ADR 0019, openspec/changes/add-earn-your-scroll). Research: docs/research/market-leaders-and-wow-2026-12.md.
+
+- [x] StepBank, step sampling (resist screen live, guard tick and home resume at most every 15 min), walked passes outside the resistance ladder, walk block on the resist screen, Pro rate/cap/walking-only, privacy line. Unit tests and debug build pass.
+- [ ] Phone: grant ACTIVITY_RECOGNITION from the resist screen; walk 500 steps and watch the ring fill; "Use 10 min" opens Shorts; morning steps count later in the day; reboot keeps today's steps; battery saver.
+- [ ] Phone: strict mode + walking only (Pro) shows only the walk block and "Not now"; strict without walking only still has no way through.
+- [ ] Redeploy yogaphone.tuwi.in for the privacy-policy line before the next open-testing release.
+- [ ] Store: first screenshot and a 7-second clip ("Walk 500 steps. Earn 10 minutes of Shorts.").
+- [ ] Hook the 7-day walk history into the weekly letter (P8).
+
 ## A. Updates: seamless and automatic (ship in 1.3) [~] merged in 0a5421e; phone check left
 
 - [x] OpenSpec change `add-in-app-updates`, ADR 0013.
