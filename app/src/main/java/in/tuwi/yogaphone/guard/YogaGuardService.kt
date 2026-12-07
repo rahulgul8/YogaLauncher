@@ -107,6 +107,8 @@ class YogaGuardService : AccessibilityService() {
     private var pill: TextView? = null
     private var card: TextView? = null
     private var cardRemoval: Job? = null
+    // True while the card explains a closed small window, which may be shown over the home screen.
+    private var smallWindowCard = false
     private var counterIcon: CounterIconDrawable? = null
     private var counterSounds: CounterSounds? = null
     private var counterFlare: ValueAnimator? = null
@@ -409,10 +411,13 @@ class YogaGuardService : AccessibilityService() {
         val screenOn = getSystemService(PowerManager::class.java).isInteractive
         val locked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
         val inCall = getSystemService(AudioManager::class.java).mode.let { it == AudioManager.MODE_IN_CALL || it == AudioManager.MODE_IN_COMMUNICATION }
-        if (!screenOn || locked || inCall || obstructed) {
+        // A short video left in picture-in-picture is still being watched, also behind a keyboard or the shade.
+        val smallVideo = if (screenOn && !locked && !inCall) SmallWindows.shortVideo(smallWindows(), enabled) else null
+        if (!screenOn || locked || inCall || (obstructed && smallVideo == null)) {
             foregroundSince = now
             liveSuspended = true
-            detected = null; watchInfo = WatchInfo(); learningNow = false; learningTickAt = null; hidePill(); hideCard()
+            detected = null; watchInfo = WatchInfo(); learningNow = false; learningTickAt = null; hidePill()
+            if (!(smallWindowCard && screenOn && !locked)) hideCard()
             gate.evaluate(null, now, today(), preferences.surfaces)
             shortsCounter.evaluate(null, "", System.currentTimeMillis(), today())
             saveDailyIfChanged()
@@ -428,7 +433,8 @@ class YogaGuardService : AccessibilityService() {
         val sensitive = classification.essential || category == Categories.FINANCE || pkg in cameraPackages ||
             pkg == getSystemService(TelecomManager::class.java).defaultDialerPackage || pkg.contains("incall", true)
         if (token != generation) return
-        if (sensitive) { hidePill(); hideCard(); detected = null; watchInfo = WatchInfo() }
+        val atHome = pkg == packageName || pkg in homePackages
+        if (sensitive) { hidePill(); if (!(smallWindowCard && atHome)) hideCard(); detected = null; watchInfo = WatchInfo() }
         if (preferences.active) {
             if (pkg != lastUrgentForeground) {
                 lastUrgentForeground = pkg
@@ -533,7 +539,9 @@ class YogaGuardService : AccessibilityService() {
         val focusDecision = if (pkg == LearningDetector.YOUTUBE_PACKAGE && learningEnabled) LearningFocusPolicy.decide(
             focusActive, detected == GuardSurface.YOUTUBE, watchInfo, channelKey, learningKeys,
             learningPreferences.allowYouTubeHomeDuringFocus) else YouTubeFocusAction.ALLOW
-        val surfaceSettings = if (focusActive && detected == GuardSurface.YOUTUBE) preferences.surfaces +
+        val small = smallVideo.takeIf { detected == null }
+        val watching = detected ?: small?.surface
+        val surfaceSettings = if (focusActive && watching == GuardSurface.YOUTUBE) preferences.surfaces +
             (GuardSurface.YOUTUBE to preferences.surface(GuardSurface.YOUTUBE).copy(enabled = true, allowanceMinutes = 0))
             else preferences.surfaces
         // Focus keeps Shorts blocked even during a pass.
@@ -541,7 +549,7 @@ class YogaGuardService : AccessibilityService() {
             setOf(GuardSurface.YOUTUBE, GuardSurface.BROWSER_YOUTUBE, GuardSurface.INSTAGRAM, GuardSurface.BROWSER_INSTAGRAM)
                 .associateWith { value.endMillis }
         }.orEmpty()
-        val action = gate.evaluate(detected, now, today(), surfaceSettings,
+        val action = gate.evaluate(watching, now, today(), surfaceSettings,
             if (focusActive) emptyMap() else preferences.passUntil + breakPasses, System.currentTimeMillis())
         val focusAction = focusGate.evaluate(focusDecision != YouTubeFocusAction.ALLOW, now)
         updateLearningClock(now, learningNow, today())
@@ -550,18 +558,27 @@ class YogaGuardService : AccessibilityService() {
         val effectiveAction = if (action != GateAction.NONE) action else focusAction
         if (effectiveAction != GateAction.NONE) {
             if (action != GateAction.NONE) {
-                shortsCounter.blocked(detected, today())
+                shortsCounter.blocked(watching, today())
                 shortsCountPending = false
             }
-            performGlobalAction(if (effectiveAction == GateAction.HOME) GLOBAL_ACTION_HOME else GLOBAL_ACTION_BACK)
-            if (action != GateAction.NONE) detected?.let { showBlockCard(it, yoga.guardPrefs.consumeExpiredPass(it, System.currentTimeMillis())) }
-            else showLearningBlockCard(watchInfo.channel)
+            // Back and Home do not reach a small window, so close the window itself.
+            if (small != null) small.window.close()
+            else performGlobalAction(if (effectiveAction == GateAction.HOME) GLOBAL_ACTION_HOME else GLOBAL_ACTION_BACK)
+            // No card over a banking, camera or call screen that happens to be underneath.
+            val cardAllowed = !sensitive || atHome
+            if (action == GateAction.NONE) showLearningBlockCard(watchInfo.channel)
+            else if (small == null || cardAllowed) watching?.let {
+                showBlockCard(it, yoga.guardPrefs.consumeExpiredPass(it, System.currentTimeMillis()))
+                smallWindowCard = small != null
+            }
             // Verify the destination before the next decision (including first-screen/deep-link fallback).
             inspect = true
             hidePill()
             saveDailyIfChanged()
             return
         }
+        // Behind a keyboard or the shade only the small window is judged: no pill or counting there.
+        if (obstructed) { hidePill(); saveDailyIfChanged(); return }
         val surfaceAllowsPlayback = detected?.takeIf { it in enabled }?.let { surface ->
             val settings = surfaceSettings[surface] ?: return@let false
             val pass = !focusActive && preferences.passExpiry(surface) > System.currentTimeMillis()
@@ -773,6 +790,13 @@ class YogaGuardService : AccessibilityService() {
         }
     }
     private var reportedStrongDay: Triple<String, Int, Boolean>? = null
+    private fun smallWindows(): List<SmallWindow> = runCatching {
+        getWindows().filter { it.isInPictureInPictureMode }.mapNotNull { window ->
+            val root = window.root ?: return@mapNotNull null
+            val pkg = root.packageName?.toString() ?: return@mapNotNull null
+            SmallWindow(pkg, AndroidNode(root)) { window.root?.performAction(AccessibilityNodeInfo.ACTION_DISMISS) }
+        }
+    }.getOrDefault(emptyList())
     private fun today() = LocalDate.now().toString()
     private fun packagesFor(intent: Intent): Set<String> = packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY).map { it.activityInfo.packageName }.toSet()
     private fun params(y: Int) = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
@@ -946,7 +970,7 @@ class YogaGuardService : AccessibilityService() {
         cardRemoval = scope.launch { delay(2_000); hideCard() }
     }
     private fun hidePill() { counterFlare?.cancel(); counterFlare = null; counterIcon?.stop(); counterIcon = null; pillAction = null; pill?.let { runCatching { windows.removeView(it) } }; pill = null }
-    private fun hideCard() { cardRemoval?.cancel(); cardRemoval = null; card?.compoundDrawables?.forEach { (it as? CounterIconDrawable)?.stop() }; card?.let { runCatching { windows.removeView(it) } }; card = null }
+    private fun hideCard() { smallWindowCard = false; cardRemoval?.cancel(); cardRemoval = null; card?.compoundDrawables?.forEach { (it as? CounterIconDrawable)?.stop() }; card?.let { runCatching { windows.removeView(it) } }; card = null }
     override fun onInterrupt() {
         generation++; detected = null; hidePill(); hideCard(); hideTimer()
         scope.launch {
