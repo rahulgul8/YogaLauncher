@@ -1,10 +1,9 @@
 # Night shop: what's next (handover, 8 Dec 2026)
 
-State (8 Dec 2026): everything is on `main` as 1.10 (12), **not yet published**. S7b, S7c and S7d are fixed; TODO section S has the checklist.
+State (8 Dec 2026): everything is on `main`, and 1.10 (12) is on internal testing (tag `v1.10-12`). S7b, S7c and S7d are fixed; TODO section S has the checklist.
 
 ## Open work
 
-0. **Publish 1.10 (12) to internal testing.** The Health apps declaration was changed to "Activity and fitness" and sent for review on 8 Dec 2026 (founder's OK). Play still answers 403 ("health features") while it is in review. Once Play Console → Publishing overview shows it approved: `./gradlew.bat :app:bundleRelease --no-daemon --offline` (if the bundle is gone), `node scripts/play-upload.mjs upload --track internal --priority 2` (no `--no-review`: this app sends changes for review automatically), `node scripts/play-upload.mjs check`, then tag `v1.10-12` and push the tag.
 1. **Founder phone checks (S7):** reduced motion (animator scale 0), knocks with TalkBack, feed timing at 15 and 60 s by the clock, the Later line, sending an evening share, reading the story, morning weather after 5 days of blocks.
 2. **S7c on the phone:** turn Yoga guard off in Android settings; Yoga must not freeze or close.
 3. **Breathing screen:** the clock's hand was moved clear of "Breathe"; not seen on the phone.
